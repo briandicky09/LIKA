@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_assets.dart';
@@ -17,6 +19,24 @@ class TourReview {
   final int rating;
   final String comment;
   final List<String> photos;
+
+  Map<String, dynamic> toJson() => {
+        'author': author,
+        'timeAgo': timeAgo,
+        'rating': rating,
+        'comment': comment,
+        'photos': photos,
+      };
+
+  factory TourReview.fromJson(Map<String, dynamic> json) => TourReview(
+        author: json['author'] as String? ?? 'Sobat Agro',
+        timeAgo: json['timeAgo'] as String? ?? 'Baru saja',
+        rating: json['rating'] as int? ?? 5,
+        comment: json['comment'] as String? ?? '',
+        photos: (json['photos'] as List<dynamic>? ?? const [])
+            .whereType<String>()
+            .toList(),
+      );
 }
 
 class TourFaq {
@@ -24,6 +44,13 @@ class TourFaq {
 
   final String question;
   final String answer;
+
+  Map<String, dynamic> toJson() => {'question': question, 'answer': answer};
+
+  factory TourFaq.fromJson(Map<String, dynamic> json) => TourFaq(
+        question: json['question'] as String? ?? '',
+        answer: json['answer'] as String? ?? '',
+      );
 }
 
 class AgroDestination {
@@ -86,6 +113,7 @@ class TourismMoment {
     required this.likes,
     required this.viewsLabel,
     required this.isLiked,
+    required this.destinationId,
   });
 
   final String id;
@@ -96,6 +124,7 @@ class TourismMoment {
   final int likes;
   final String viewsLabel;
   final bool isLiked;
+  final String destinationId;
 
   TourismMoment copyWith({int? likes, bool? isLiked}) {
     return TourismMoment(
@@ -107,6 +136,7 @@ class TourismMoment {
       likes: likes ?? this.likes,
       viewsLabel: viewsLabel,
       isLiked: isLiked ?? this.isLiked,
+      destinationId: destinationId,
     );
   }
 }
@@ -148,6 +178,8 @@ class AgroTourismState {
     required this.favoriteIds,
     required this.selectedCategory,
     required this.searchQuery,
+    this.customReviews = const {},
+    this.customDiscussions = const {},
   });
 
   final List<AgroDestination> destinations;
@@ -156,18 +188,33 @@ class AgroTourismState {
   final Set<String> favoriteIds;
   final String selectedCategory;
   final String searchQuery;
+  final Map<String, List<TourReview>> customReviews;
+  final Map<String, List<TourFaq>> customDiscussions;
 
   List<AgroDestination> get filteredDestinations {
     return destinations.where((item) {
-      final matchesCat = selectedCategory == 'Semua' || item.category == selectedCategory;
+      final matchesCat =
+          selectedCategory == 'Semua' || item.category == selectedCategory;
       final q = searchQuery.trim().toLowerCase();
       final matchesQuery = q.isEmpty ||
           item.name.toLowerCase().contains(q) ||
+          item.packageTitle.toLowerCase().contains(q) ||
           item.location.toLowerCase().contains(q) ||
           item.activityTag.toLowerCase().contains(q);
       return matchesCat && matchesQuery;
     }).toList();
   }
+
+  List<TourReview> reviewsFor(AgroDestination dest) {
+    return [...(customReviews[dest.id] ?? const []), ...dest.reviews];
+  }
+
+  List<TourFaq> discussionsFor(AgroDestination dest) {
+    return [...(customDiscussions[dest.id] ?? const []), ...dest.faqs];
+  }
+
+  List<PromoOffer> get claimedPromos =>
+      promos.where((p) => p.claimed).toList();
 
   AgroTourismState copyWith({
     List<TourismMoment>? moments,
@@ -175,6 +222,8 @@ class AgroTourismState {
     Set<String>? favoriteIds,
     String? selectedCategory,
     String? searchQuery,
+    Map<String, List<TourReview>>? customReviews,
+    Map<String, List<TourFaq>>? customDiscussions,
   }) {
     return AgroTourismState(
       destinations: destinations,
@@ -183,6 +232,8 @@ class AgroTourismState {
       favoriteIds: favoriteIds ?? this.favoriteIds,
       selectedCategory: selectedCategory ?? this.selectedCategory,
       searchQuery: searchQuery ?? this.searchQuery,
+      customReviews: customReviews ?? this.customReviews,
+      customDiscussions: customDiscussions ?? this.customDiscussions,
     );
   }
 }
@@ -233,8 +284,7 @@ const List<AgroDestination> _seedDestinations = [
         author: 'Siti Aminah',
         timeAgo: '1 minggu yang lalu',
         rating: 5,
-        comment:
-            'Seru buat ajak anak-anak. Udaranya sejuk dan kebunnya bersih.',
+        comment: 'Seru buat ajak anak-anak. Udaranya sejuk dan kebunnya bersih.',
       ),
     ],
     faqs: [
@@ -286,7 +336,8 @@ const List<AgroDestination> _seedDestinations = [
         author: 'Rina Wijaya',
         timeAgo: '3 hari yang lalu',
         rating: 5,
-        comment: 'Anak-anak senang sekali panen stroberi dan belajar menanam selada!',
+        comment:
+            'Anak-anak senang sekali panen stroberi dan belajar menanam selada!',
       ),
     ],
     faqs: [
@@ -354,6 +405,7 @@ const List<TourismMoment> _seedMoments = [
     likes: 1200,
     viewsLabel: '8k',
     isLiked: false,
+    destinationId: 'kebun-cak-ka',
   ),
   TourismMoment(
     id: 'm2',
@@ -364,6 +416,7 @@ const List<TourismMoment> _seedMoments = [
     likes: 950,
     viewsLabel: '5.4k',
     isLiked: false,
+    destinationId: 'kebun-jeruk-pandanrejo',
   ),
   TourismMoment(
     id: 'm3',
@@ -374,6 +427,7 @@ const List<TourismMoment> _seedMoments = [
     likes: 780,
     viewsLabel: '4.1k',
     isLiked: false,
+    destinationId: 'kebun-cak-bisma',
   ),
 ];
 
@@ -409,14 +463,67 @@ class AgroTourismNotifier extends Notifier<AgroTourismState> {
   AgroTourismState build() {
     final prefs = ref.watch(sharedPreferencesProvider);
     final savedFavs = prefs.getStringList(StorageKeys.favoriteIds) ?? [];
+    final savedPromos =
+        (prefs.getStringList(StorageKeys.claimedPromoIds) ?? []).toSet();
+    final savedLikes =
+        (prefs.getStringList(StorageKeys.likedMomentIds) ?? []).toSet();
+
+    final moments = _seedMoments.map((m) {
+      final liked = savedLikes.contains(m.id);
+      return m.copyWith(isLiked: liked, likes: m.likes + (liked ? 1 : 0));
+    }).toList();
+
+    final promos = _seedPromos
+        .map((p) => p.copyWith(claimed: savedPromos.contains(p.id)))
+        .toList();
+
     return AgroTourismState(
       destinations: _seedDestinations,
-      moments: _seedMoments,
-      promos: _seedPromos,
+      moments: moments,
+      promos: promos,
       favoriteIds: savedFavs.toSet(),
       selectedCategory: 'Semua',
       searchQuery: '',
+      customReviews: _decodeReviews(prefs.getString(StorageKeys.customReviewsJson)),
+      customDiscussions:
+          _decodeDiscussions(prefs.getString(StorageKeys.customDiscussionsJson)),
     );
+  }
+
+  Map<String, List<TourReview>> _decodeReviews(String? raw) {
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      return map.map(
+        (key, value) => MapEntry(
+          key,
+          (value as List<dynamic>)
+              .whereType<Map<String, dynamic>>()
+              .map(TourReview.fromJson)
+              .toList(),
+        ),
+      );
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Map<String, List<TourFaq>> _decodeDiscussions(String? raw) {
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      return map.map(
+        (key, value) => MapEntry(
+          key,
+          (value as List<dynamic>)
+              .whereType<Map<String, dynamic>>()
+              .map(TourFaq.fromJson)
+              .toList(),
+        ),
+      );
+    } catch (_) {
+      return {};
+    }
   }
 
   void setCategory(String category) {
@@ -438,20 +545,78 @@ class AgroTourismNotifier extends Notifier<AgroTourismState> {
         .setStringList(StorageKeys.favoriteIds, next.toList());
   }
 
-  void toggleMomentLike(String momentId) {
+  Future<void> toggleMomentLike(String momentId) async {
     final updated = state.moments.map((m) {
       if (m.id != momentId) return m;
       final liked = !m.isLiked;
       return m.copyWith(isLiked: liked, likes: m.likes + (liked ? 1 : -1));
     }).toList();
     state = state.copyWith(moments: updated);
+
+    final likedIds =
+        updated.where((m) => m.isLiked).map((m) => m.id).toList();
+    await ref
+        .read(sharedPreferencesProvider)
+        .setStringList(StorageKeys.likedMomentIds, likedIds);
   }
 
-  void claimPromo(String promoId) {
+  Future<bool> claimPromo(String promoId) async {
+    final target = state.promos.firstWhere((p) => p.id == promoId);
+    if (target.claimed) return false;
+
     final updated = state.promos
         .map((p) => p.id == promoId ? p.copyWith(claimed: true) : p)
         .toList();
     state = state.copyWith(promos: updated);
+
+    final claimedIds =
+        updated.where((p) => p.claimed).map((p) => p.id).toList();
+    await ref
+        .read(sharedPreferencesProvider)
+        .setStringList(StorageKeys.claimedPromoIds, claimedIds);
+    return true;
+  }
+
+  Future<void> addReview(String destinationId, TourReview review) async {
+    final next = Map<String, List<TourReview>>.from(state.customReviews);
+    final list = List<TourReview>.from(next[destinationId] ?? const []);
+    list.insert(0, review);
+    next[destinationId] = list;
+    state = state.copyWith(customReviews: next);
+
+    final encoded = jsonEncode(
+      next.map((k, v) => MapEntry(k, v.map((r) => r.toJson()).toList())),
+    );
+    await ref
+        .read(sharedPreferencesProvider)
+        .setString(StorageKeys.customReviewsJson, encoded);
+  }
+
+  Future<void> addDiscussionQuestion(
+    String destinationId,
+    String question,
+  ) async {
+    final cleanQ = question.trim();
+    if (cleanQ.isEmpty) return;
+
+    final qa = TourFaq(
+      question: cleanQ,
+      answer:
+          'Pertanyaan tersimpan secara lokal. Pengelola kebun siap membantu saat kunjungan atau via Agro AI Digro.',
+    );
+
+    final next = Map<String, List<TourFaq>>.from(state.customDiscussions);
+    final list = List<TourFaq>.from(next[destinationId] ?? const []);
+    list.insert(0, qa);
+    next[destinationId] = list;
+    state = state.copyWith(customDiscussions: next);
+
+    final encoded = jsonEncode(
+      next.map((k, v) => MapEntry(k, v.map((f) => f.toJson()).toList())),
+    );
+    await ref
+        .read(sharedPreferencesProvider)
+        .setString(StorageKeys.customDiscussionsJson, encoded);
   }
 }
 

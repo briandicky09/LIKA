@@ -1,9 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
@@ -11,12 +11,88 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/widgets/lika_button.dart';
 import '../../../../core/widgets/lika_card.dart';
+import '../../../../core/widgets/offline_aware_map.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../providers/games_provider.dart';
 
 /// Games hub screen matching Figma node 4:2540 ("Games").
 class GamesHomeScreen extends ConsumerWidget {
   const GamesHomeScreen({super.key});
+
+  void _openSettingsSheet(BuildContext context, WidgetRef ref, GameState game) {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Pengaturan Game Petualangan', style: AppTypography.headingMd),
+            const SizedBox(height: 8),
+            Text(
+              'Level ${game.level} (${game.xp} XP) • Koleksi ${game.collectedCount}/${game.maxCollection}. Semua progres tersimpan otomatis secara offline di perangkat.',
+              style: AppTypography.bodySm,
+            ),
+            const SizedBox(height: 16),
+            LikaButton(
+              label: 'Buka Peta Arena',
+              variant: LikaButtonVariant.secondary,
+              icon: LucideIcons.map,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                context.push(RoutePaths.gamesArena);
+              },
+            ),
+            const SizedBox(height: 10),
+            LikaButton(
+              label: 'Reset Progres Game',
+              variant: LikaButtonVariant.destructive,
+              icon: LucideIcons.rotateCcw,
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: ctx,
+                  builder: (dCtx) => AlertDialog(
+                    title: const Text('Reset Progres Game?'),
+                    content: const Text(
+                      'Level, XP, dan voucher game yang sudah ditukar akan dikembalikan ke status awal.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dCtx).pop(false),
+                        child: const Text('Batal'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(dCtx).pop(true),
+                        child: Text(
+                          'Reset',
+                          style: TextStyle(color: AppColors.dangerText),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok == true) {
+                  await ref.read(gamesProvider.notifier).resetGameProgress();
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Progres game berhasil direset.'),
+                      ),
+                    );
+                  }
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,64 +128,67 @@ class GamesHomeScreen extends ConsumerWidget {
                   ),
                   child: Row(
                     children: [
-                      IconButton(
+                      LikaIconButton(
+                        icon: Icons.arrow_back_rounded,
+                        tooltip: 'Kembali',
+                        iconColor: AppColors.primary,
                         onPressed: () => context.pop(),
-                        icon: const Icon(
-                          Icons.arrow_back_rounded,
-                          color: AppColors.primary,
-                        ),
                       ),
                       Expanded(
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            CircleAvatar(
+                            const CircleAvatar(
                               radius: 18,
-                              backgroundImage:
-                                  const AssetImage(AppAssets.gameProfil),
+                              backgroundImage: AssetImage(AppAssets.gameProfil),
                             ),
                             const SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'LVL ${game.level} • ${game.xp} XP',
-                                  style: AppTypography.label.copyWith(
-                                    color: AppColors.primary,
-                                    fontSize: 13.5,
+                            Flexible(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'LVL ${game.level} • ${game.xp} XP',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.label.copyWith(
+                                      color: AppColors.primary,
+                                      fontSize: 13.5,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  game.regionName,
-                                  style: AppTypography.caption.copyWith(
-                                    color: AppColors.inkPrimary,
+                                  Text(
+                                    game.regionName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.caption.copyWith(
+                                      color: AppColors.inkPrimary,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      IconButton(
-                        onPressed: () => context.push(RoutePaths.gamesArena),
-                        icon: const Icon(
-                          Icons.settings_rounded,
-                          color: AppColors.primary,
-                        ),
+                      LikaIconButton(
+                        icon: Icons.settings_rounded,
+                        tooltip: 'Pengaturan Game',
+                        iconColor: AppColors.primary,
+                        onPressed: () =>
+                            _openSettingsSheet(context, ref, game),
                       ),
                     ],
                   ),
                 ),
 
-                // Koleksi Apel Progress Card
+                // Koleksi Apel Progress Card (tappable to open Game Arena)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                  child: Container(
+                  child: LikaCard(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    borderRadius: 24,
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
+                    onTap: () => context.push(RoutePaths.gamesArena),
                     child: Column(
                       children: [
                         Row(
@@ -146,13 +225,24 @@ class GamesHomeScreen extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          'PETA PETUALANGAN LIKA',
-                          style: AppTypography.caption.copyWith(
-                            letterSpacing: 1.1,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.inkPrimary,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'PETA PETUALANGAN LIKA',
+                              style: AppTypography.caption.copyWith(
+                                letterSpacing: 1.0,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.inkPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.open_in_new_rounded,
+                              size: 12,
+                              color: AppColors.primary,
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -164,12 +254,10 @@ class GamesHomeScreen extends ConsumerWidget {
                   alignment: Alignment.centerRight,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 20, top: 12),
-                    child: FloatingActionButton.small(
-                      heroTag: 'games_trophy',
-                      backgroundColor: AppColors.primaryBright,
-                      foregroundColor: Colors.white,
+                    child: LikaFab(
+                      icon: LucideIcons.trophy,
+                      tooltip: 'Keranjang Hadiah & Voucher',
                       onPressed: () => context.push(RoutePaths.gamesBasket),
-                      child: const Icon(LucideIcons.trophy),
                     ),
                   ),
                 ),
@@ -185,8 +273,8 @@ class GamesHomeScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(18),
                         child: Image.asset(
                           AppAssets.gameMaskot,
-                          width: 82,
-                          height: 82,
+                          width: 78,
+                          height: 78,
                           fit: BoxFit.cover,
                         ),
                       ),
@@ -211,22 +299,21 @@ class GamesHomeScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
 
                 // Penemuan Terdekat Card
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
+                  child: LikaCard(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    borderRadius: 24,
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
+                    onTap: () => context.push(RoutePaths.gamesArena),
                     child: Row(
                       children: [
                         Container(
-                          width: 56,
-                          height: 56,
+                          width: 52,
+                          height: 52,
                           decoration: const BoxDecoration(
                             color: AppColors.tileGreenBg,
                             shape: BoxShape.circle,
@@ -234,7 +321,7 @@ class GamesHomeScreen extends ConsumerWidget {
                           child: const Icon(
                             Icons.radar_rounded,
                             color: AppColors.primary,
-                            size: 28,
+                            size: 26,
                           ),
                         ),
                         const SizedBox(width: 14),
@@ -251,7 +338,7 @@ class GamesHomeScreen extends ConsumerWidget {
                                 ),
                               ),
                               Text(
-                                'Jalan 50m untuk mengungkap rahasia',
+                                'Ketuk untuk buka arena peta Batu',
                                 style: AppTypography.caption,
                               ),
                             ],
@@ -261,15 +348,15 @@ class GamesHomeScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
                 // Primary Catch CTA
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
                   child: LikaButton(
                     label: 'TANGKAP APELMON',
                     icon: Icons.gps_fixed_rounded,
-                    borderRadius: 999,
+                    isPill: true,
                     onPressed: () => context.push(RoutePaths.gamesCatch),
                   ),
                 ),
@@ -282,7 +369,7 @@ class GamesHomeScreen extends ConsumerWidget {
   }
 }
 
-/// Maps Game Arena matching Figma node 4:2803.
+/// Maps Game Arena matching Figma node 4:2803 with OfflineAwareMap.
 class GameArenaScreen extends StatelessWidget {
   const GameArenaScreen({super.key});
 
@@ -290,59 +377,50 @@ class GameArenaScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Maps Game Arena')),
-      body: FlutterMap(
-        options: const MapOptions(
-          initialCenter: LatLng(-7.8614, 112.5292),
-          initialZoom: 14.2,
-        ),
-        children: [
-          TileLayer(
-            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            userAgentPackageName: 'com.lika.mobile',
+      body: OfflineAwareMap(
+        initialCenter: const LatLng(-7.8614, 112.5292),
+        initialZoom: 14.2,
+        offlineLabel: 'Arena Petualangan Offline • Batu',
+        markers: [
+          Marker(
+            point: const LatLng(-7.8614, 112.5292),
+            width: 50,
+            height: 50,
+            child: GestureDetector(
+              onTap: () => context.push(RoutePaths.gamesCatch),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.primaryBright,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 3),
+                ),
+                child: const Icon(
+                  LucideIcons.apple,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+            ),
           ),
-          MarkerLayer(
-            markers: [
-              Marker(
-                point: const LatLng(-7.8614, 112.5292),
-                width: 48,
-                height: 48,
-                child: GestureDetector(
-                  onTap: () => context.push(RoutePaths.gamesCatch),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryBright,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 3),
-                    ),
-                    child: const Icon(
-                      LucideIcons.apple,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
+          Marker(
+            point: const LatLng(-7.8648, 112.5245),
+            width: 50,
+            height: 50,
+            child: GestureDetector(
+              onTap: () => context.push(RoutePaths.gamesCatch),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppColors.accentAmber,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 3),
+                ),
+                child: const Icon(
+                  LucideIcons.sparkles,
+                  color: AppColors.inkPrimary,
+                  size: 22,
                 ),
               ),
-              Marker(
-                point: const LatLng(-7.8648, 112.5245),
-                width: 48,
-                height: 48,
-                child: GestureDetector(
-                  onTap: () => context.push(RoutePaths.gamesCatch),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.accentAmber,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 3),
-                    ),
-                    child: const Icon(
-                      LucideIcons.sparkles,
-                      color: AppColors.inkPrimary,
-                      size: 22,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -359,19 +437,38 @@ class CatchApelmonScreen extends ConsumerStatefulWidget {
 }
 
 class _CatchApelmonScreenState extends ConsumerState<CatchApelmonScreen> {
+  static const List<({String name, String rarity, int xp})> _targets = [
+    (name: 'Apelmon Emas Manalagi', rarity: 'Langka', xp: 50),
+    (name: 'Apelmon Segar Bumiaji', rarity: 'Common', xp: 35),
+    (name: 'Apelmon Raja Arjuno', rarity: 'Epik', xp: 80),
+  ];
+
+  int _targetIdx = 0;
   bool _caught = false;
 
   Future<void> _catch() async {
+    final t = _targets[_targetIdx];
     await ref.read(gamesProvider.notifier).catchApelmon(
-          name: 'Apelmon Emas Manalagi',
-          xpGain: 50,
+          name: t.name,
+          rarity: t.rarity,
+          xpGain: t.xp,
         );
     if (!mounted) return;
     setState(() => _caught = true);
   }
 
+  void _nextWild() {
+    setState(() {
+      _caught = false;
+      _targetIdx = (_targetIdx + 1) % _targets.length;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final target = _targets[_targetIdx];
+    final game = ref.watch(gamesProvider);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Tangkap Apelmon')),
       body: Container(
@@ -381,21 +478,23 @@ class _CatchApelmonScreenState extends ConsumerState<CatchApelmonScreen> {
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                const StatusBadge(
-                  label: 'APELMON LANGKA MUNCUL!',
+                StatusBadge(
+                  label:
+                      '${target.rarity.toUpperCase()} • LVL ${game.level} (${game.xp} XP)',
                   backgroundColor: Colors.white,
                   textColor: AppColors.primary,
                 ),
                 const Spacer(),
                 AnimatedScale(
-                  scale: _caught ? 0.85 : 1.0,
-                  duration: const Duration(milliseconds: 300),
+                  scale: _caught ? 0.88 : 1.0,
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutBack,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(28),
                     child: Image.asset(
                       AppAssets.gameMaskot,
-                      width: 210,
-                      height: 210,
+                      width: 200,
+                      height: 200,
                       fit: BoxFit.cover,
                     ),
                   ),
@@ -403,16 +502,16 @@ class _CatchApelmonScreenState extends ConsumerState<CatchApelmonScreen> {
                 const SizedBox(height: 24),
                 Text(
                   _caught
-                      ? 'Berhasil Ditangkap! +50 XP'
-                      : 'Apelmon Emas Manalagi',
+                      ? 'Berhasil Ditangkap! +${target.xp} XP'
+                      : target.name,
                   style: AppTypography.headingLg.copyWith(color: Colors.white),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   _caught
-                      ? 'Koleksi Apelmon kamu bertambah! Cek Keranjang Games untuk menukar hadiah.'
-                      : 'Ketuk tombol di bawah untuk menangkap Apelmon sebelum melompat ke pohon lain!',
+                      ? 'Koleksi (${game.collectedCount}/${game.maxCollection}) bertambah! Tukar XP menjadi voucher di Keranjang Games.'
+                      : 'Ketuk tombol di bawah untuk menangkap ${target.name} dan dapatkan +${target.xp} XP!',
                   style: AppTypography.bodySm.copyWith(
                     color: Colors.white.withValues(alpha: 0.92),
                   ),
@@ -435,9 +534,9 @@ class _CatchApelmonScreenState extends ConsumerState<CatchApelmonScreen> {
                   ),
                   const SizedBox(height: 10),
                   LikaButton(
-                    label: 'Tangkap Lagi',
+                    label: 'Cari Apelmon Berikutnya',
                     variant: LikaButtonVariant.outline,
-                    onPressed: () => setState(() => _caught = false),
+                    onPressed: _nextWild,
                   ),
                 ],
               ],
@@ -477,7 +576,7 @@ class GameBasketScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'LVL ${game.level} • ${game.xp} XP',
+                        'LVL ${game.level} • ${game.xp} XP Tersedia',
                         style: AppTypography.headingSm.copyWith(
                           color: AppColors.primary,
                         ),
@@ -497,6 +596,7 @@ class GameBasketScreen extends ConsumerWidget {
           const SizedBox(height: 10),
           ...game.discoveredItems.map((item) {
             final redeemed = game.redeemedIds.contains(item.id);
+            final canAfford = game.xp >= item.xpCost;
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: LikaCard(
@@ -518,7 +618,7 @@ class GameBasketScreen extends ConsumerWidget {
                         children: [
                           Text(item.name, style: AppTypography.headingSm),
                           Text(
-                            '${item.rarity} • +${item.xpValue} XP',
+                            '${item.rarity} • Biaya Tukar: ${item.xpCost} XP',
                             style: AppTypography.caption,
                           ),
                           const SizedBox(height: 2),
@@ -531,26 +631,27 @@ class GameBasketScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    ElevatedButton(
+                    const SizedBox(width: 8),
+                    LikaButton(
+                      label: redeemed ? 'Ditukar' : 'Tukar',
+                      variant: redeemed
+                          ? LikaButtonVariant.success
+                          : (canAfford
+                              ? LikaButtonVariant.primarySolid
+                              : LikaButtonVariant.outline),
+                      size: LikaButtonSize.compact,
+                      isFullWidth: false,
                       onPressed: redeemed
                           ? null
-                          : () {
-                              ref
+                          : () async {
+                              final res = await ref
                                   .read(gamesProvider.notifier)
                                   .redeemReward(item.id);
+                              if (!context.mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '${item.voucherLabel} berhasil ditukar!',
-                                  ),
-                                ),
+                                SnackBar(content: Text(res.message)),
                               );
                             },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: Text(redeemed ? 'Ditukar' : 'Tukar'),
                     ),
                   ],
                 ),

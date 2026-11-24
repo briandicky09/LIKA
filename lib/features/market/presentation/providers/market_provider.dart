@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_assets.dart';
+import '../../../../core/storage/prefs_storage.dart';
 
 class MarketProduct {
   const MarketProduct({
@@ -73,7 +76,9 @@ class MarketState {
         .where(
           (p) =>
               p.name.toLowerCase().contains(q) ||
-              p.tasteNotes.toLowerCase().contains(q),
+              p.category.toLowerCase().contains(q) ||
+              p.tasteNotes.toLowerCase().contains(q) ||
+              p.sellerName.toLowerCase().contains(q),
         )
         .toList();
   }
@@ -119,7 +124,7 @@ const List<MarketProduct> _seedProducts = [
     imageAsset: AppAssets.marketSayur,
     description:
         'Paket sayuran organik petik pagi dari petani Desa Bumiaji, Kota Batu. Bebas pestisida sintetis dan dikemas rapi agar kesegarannya terjaga sampai di dapur Anda.',
-    tasteNotes: 'Renya, Segar, Alami',
+    tasteNotes: 'Renyah, Segar, Alami',
     weightLabel: '500 gr',
     sellerName: 'Kebun Cak Bisma',
   ),
@@ -158,12 +163,45 @@ const List<MarketProduct> _seedProducts = [
 class MarketNotifier extends Notifier<MarketState> {
   @override
   MarketState build() {
-    return const MarketState(
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final cart = _decodeCart(prefs.getString(StorageKeys.cartJson));
+    return MarketState(
       products: _seedProducts,
-      cart: [],
+      cart: cart,
       selectedTab: 'Komoditas',
       searchQuery: '',
     );
+  }
+
+  List<CartItem> _decodeCart(String? raw) {
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      final items = <CartItem>[];
+      for (final entry in list.whereType<Map<String, dynamic>>()) {
+        final id = entry['productId'] as String?;
+        final qty = entry['quantity'] as int? ?? 1;
+        if (id == null || qty < 1) continue;
+        final matches = _seedProducts.where((p) => p.id == id);
+        if (matches.isNotEmpty) {
+          items.add(CartItem(product: matches.first, quantity: qty));
+        }
+      }
+      return items;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _persistCart(List<CartItem> cart) async {
+    final encoded = jsonEncode(
+      cart
+          .map((c) => {'productId': c.product.id, 'quantity': c.quantity})
+          .toList(),
+    );
+    await ref
+        .read(sharedPreferencesProvider)
+        .setString(StorageKeys.cartJson, encoded);
   }
 
   void setTab(String tab) {
@@ -174,8 +212,8 @@ class MarketNotifier extends Notifier<MarketState> {
     state = state.copyWith(searchQuery: query);
   }
 
-  void addToCart(MarketProduct product, {int quantity = 1}) {
-    if (quantity <= 0) return;
+  Future<void> addToCart(MarketProduct product, {int quantity = 1}) async {
+    if (quantity < 1) return;
     final list = List<CartItem>.from(state.cart);
     final idx = list.indexWhere((e) => e.product.id == product.id);
     if (idx >= 0) {
@@ -184,9 +222,10 @@ class MarketNotifier extends Notifier<MarketState> {
       list.add(CartItem(product: product, quantity: quantity));
     }
     state = state.copyWith(cart: list);
+    await _persistCart(list);
   }
 
-  void updateCartQuantity(String productId, int quantity) {
+  Future<void> updateCartQuantity(String productId, int quantity) async {
     final list = List<CartItem>.from(state.cart);
     final idx = list.indexWhere((e) => e.product.id == productId);
     if (idx < 0) return;
@@ -196,10 +235,18 @@ class MarketNotifier extends Notifier<MarketState> {
       list[idx] = list[idx].copyWith(quantity: quantity);
     }
     state = state.copyWith(cart: list);
+    await _persistCart(list);
   }
 
-  void clearCart() {
+  Future<void> removeItem(String productId) async {
+    final list = state.cart.where((e) => e.product.id != productId).toList();
+    state = state.copyWith(cart: list);
+    await _persistCart(list);
+  }
+
+  Future<void> clearCart() async {
     state = state.copyWith(cart: []);
+    await ref.read(sharedPreferencesProvider).remove(StorageKeys.cartJson);
   }
 }
 

@@ -1,26 +1,41 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../core/storage/prefs_storage.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/lika_button.dart';
 import '../../../../core/widgets/lika_card.dart';
+import '../../../agro_tourism/presentation/providers/agro_tourism_provider.dart';
+import '../../../authentication/presentation/providers/auth_session_provider.dart';
 import '../../../orders/presentation/providers/orders_provider.dart';
 import '../providers/market_provider.dart';
 
-/// Pasar Rakyat catalog matching Figma node 4:744 ("Market 1").
-class MarketScreen extends ConsumerWidget {
+/// Pasar Rakyat catalog matching Figma node 4:744 ("Market 1") with search & live cart.
+class MarketScreen extends ConsumerStatefulWidget {
   const MarketScreen({super.key});
 
+  @override
+  ConsumerState<MarketScreen> createState() => _MarketScreenState();
+}
+
+class _MarketScreenState extends ConsumerState<MarketScreen> {
+  final TextEditingController _searchCtrl = TextEditingController();
   static const List<String> _tabs = ['Komoditas', 'Popular', 'Recommended'];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(marketProvider);
     final visible = state.visibleProducts;
 
@@ -47,55 +62,47 @@ class MarketScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    InkWell(
-                      onTap: () => context.push(RoutePaths.marketCart),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.borderSubtle),
-                        ),
-                        child: const Icon(
-                          LucideIcons.shoppingCart,
-                          size: 20,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ),
-                    if (state.totalItems > 0)
-                      Positioned(
-                        right: -2,
-                        top: -2,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: const BoxDecoration(
-                            color: AppColors.accentOrange,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            '${state.totalItems}',
-                            style: AppTypography.caption.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                LikaIconButton(
+                  icon: LucideIcons.shoppingCart,
+                  tooltip: 'Buka Keranjang',
+                  iconColor: AppColors.primary,
+                  badgeCount: state.totalItems,
+                  onPressed: () => context.push(RoutePaths.marketCart),
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
+
+            // Search Product Field
+            TextField(
+              controller: _searchCtrl,
+              onChanged: (v) =>
+                  ref.read(marketProvider.notifier).setSearchQuery(v),
+              decoration: InputDecoration(
+                hintText: 'Cari apel, sayur, stroberi, atau rasa...',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: state.searchQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          ref.read(marketProvider.notifier).setSearchQuery('');
+                        },
+                      ),
+                fillColor: AppColors.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: const BorderSide(color: AppColors.borderSubtle),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: const BorderSide(color: AppColors.borderSubtle),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
 
             // Featured Horizontal Cards
             SizedBox(
@@ -177,7 +184,8 @@ class MarketScreen extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Container(
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
                             height: 3,
                             width: 44,
                             decoration: BoxDecoration(
@@ -196,48 +204,67 @@ class MarketScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 14),
 
-            // Commodity List
-            ...visible.map(
-              (product) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: LikaCard(
-                  padding: const EdgeInsets.all(12),
-                  onTap: () =>
-                      context.push(RoutePaths.productDetailPath(product.id)),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.asset(
-                          product.imageAsset,
-                          width: 68,
-                          height: 68,
-                          fit: BoxFit.cover,
+            if (visible.isEmpty)
+              AppEmptyState(
+                icon: LucideIcons.packageSearch,
+                title: 'Produk Tidak Ditemukan',
+                subtitle: 'Coba ubah kata kunci atau pilih tab Komoditas.',
+                action: LikaButton(
+                  label: 'Reset Pencarian',
+                  isFullWidth: false,
+                  size: LikaButtonSize.compact,
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    ref.read(marketProvider.notifier).setSearchQuery('');
+                    ref.read(marketProvider.notifier).setTab('Komoditas');
+                  },
+                ),
+              )
+            else
+              ...visible.map(
+                (product) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: LikaCard(
+                    padding: const EdgeInsets.all(12),
+                    onTap: () =>
+                        context.push(RoutePaths.productDetailPath(product.id)),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.asset(
+                            product.imageAsset,
+                            width: 68,
+                            height: 68,
+                            fit: BoxFit.cover,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(product.name, style: AppTypography.headingSm),
-                            const SizedBox(height: 4),
-                            Text(
-                              CurrencyFormatter.formatIdr(product.price),
-                              style: AppTypography.bodySm.copyWith(
-                                color: AppColors.inkSecondary,
-                                fontWeight: FontWeight.w600,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                product.name,
+                                style: AppTypography.headingSm,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 4),
+                              Text(
+                                CurrencyFormatter.formatIdr(product.price),
+                                style: AppTypography.bodySm.copyWith(
+                                  color: AppColors.inkSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      _StarRow(rating: product.rating),
-                    ],
+                        _StarRow(rating: product.rating),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -274,7 +301,7 @@ class _StarRow extends StatelessWidget {
   }
 }
 
-/// Product detail screen matching Figma node 4:950 ("Market 2").
+/// Product detail screen matching Figma node 4:950 ("Market 2") with accessible stepper & dual CTAs.
 class ProductDetailScreen extends ConsumerStatefulWidget {
   const ProductDetailScreen({super.key, required this.productId});
 
@@ -290,7 +317,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final products = ref.watch(marketProvider).products;
+    final market = ref.watch(marketProvider);
+    final products = market.products;
     final product = products.firstWhere(
       (p) => p.id == widget.productId,
       orElse: () => products.first,
@@ -305,19 +333,29 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             children: [
               Image.asset(
                 product.imageAsset,
-                height: 310,
+                height: 290,
                 width: double.infinity,
                 fit: BoxFit.cover,
               ),
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: CircleAvatar(
-                    backgroundColor: Colors.white.withValues(alpha: 0.9),
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                      onPressed: () => context.pop(),
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      LikaIconButton(
+                        icon: Icons.arrow_back_ios_new_rounded,
+                        tooltip: 'Kembali',
+                        onPressed: () => context.pop(),
+                      ),
+                      LikaIconButton(
+                        icon: LucideIcons.shoppingCart,
+                        tooltip: 'Buka Keranjang',
+                        iconColor: AppColors.primary,
+                        badgeCount: market.totalItems,
+                        onPressed: () => context.push(RoutePaths.marketCart),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -335,6 +373,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
               child: ListView(
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: Column(
@@ -350,12 +389,13 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                         children: [
                           _QtyButton(
                             icon: Icons.remove_rounded,
+                            tooltip: 'Kurangi jumlah',
                             onTap: _qty > 1
                                 ? () => setState(() => _qty--)
                                 : null,
                           ),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             child: Text(
                               '$_qty',
                               style: AppTypography.headingMd,
@@ -363,6 +403,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                           ),
                           _QtyButton(
                             icon: Icons.add_rounded,
+                            tooltip: 'Tambah jumlah',
                             onTap: () => setState(() => _qty++),
                           ),
                         ],
@@ -390,34 +431,65 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Total Harga:', style: AppTypography.caption),
-                        Text(
-                          CurrencyFormatter.formatIdr(total),
-                          style: AppTypography.headingMd,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Total Harga:', style: AppTypography.bodySm),
+                      Text(
+                        CurrencyFormatter.formatIdr(total),
+                        style: AppTypography.headingMd.copyWith(
+                          color: AppColors.primary,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  SizedBox(
-                    width: 170,
-                    child: LikaButton(
-                      label: 'Pesan',
-                      borderRadius: 999,
-                      onPressed: () {
-                        ref
-                            .read(marketProvider.notifier)
-                            .addToCart(product, quantity: _qty);
-                        context.push(RoutePaths.marketCart);
-                      },
-                    ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: LikaButton(
+                          label: '+ Keranjang',
+                          variant: LikaButtonVariant.secondary,
+                          isPill: true,
+                          onPressed: () async {
+                            await ref
+                                .read(marketProvider.notifier)
+                                .addToCart(product, quantity: _qty);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '$_qty ${product.name} ditambahkan ke keranjang.',
+                                ),
+                                action: SnackBarAction(
+                                  label: 'Lihat',
+                                  onPressed: () =>
+                                      context.push(RoutePaths.marketCart),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: LikaButton(
+                          label: 'Pesan Sekarang',
+                          isPill: true,
+                          onPressed: () async {
+                            await ref
+                                .read(marketProvider.notifier)
+                                .addToCart(product, quantity: _qty);
+                            if (!context.mounted) return;
+                            context.push(RoutePaths.marketCart);
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -430,29 +502,44 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 }
 
 class _QtyButton extends StatelessWidget {
-  const _QtyButton({required this.icon, this.onTap});
+  const _QtyButton({
+    required this.icon,
+    required this.tooltip,
+    this.onTap,
+  });
 
   final IconData icon;
+  final String tooltip;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 30,
-        height: 30,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: onTap == null ? AppColors.borderSubtle : AppColors.inkPrimary,
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: onTap == null
+                    ? AppColors.borderSubtle
+                    : AppColors.inkPrimary,
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: onTap == null ? AppColors.inkMuted : AppColors.inkPrimary,
+            ),
           ),
-        ),
-        child: Icon(
-          icon,
-          size: 16,
-          color: onTap == null ? AppColors.inkMuted : AppColors.inkPrimary,
         ),
       ),
     );
@@ -469,9 +556,19 @@ class MarketCartScreen extends ConsumerStatefulWidget {
 
 class _MarketCartScreenState extends ConsumerState<MarketCartScreen> {
   String _paymentMethod = 'QRIS';
-  final _addressCtrl = TextEditingController(
-    text: 'Apel Cak Ka, Trawas, Mojokerto Jawa Timur',
-  );
+  String? _selectedPromoId;
+  late final TextEditingController _addressCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    final savedAddr = ref
+        .read(sharedPreferencesProvider)
+        .getString(StorageKeys.deliveryAddress);
+    _addressCtrl = TextEditingController(
+      text: savedAddr ?? 'Apel Cak Ka, Trawas, Mojokerto Jawa Timur',
+    );
+  }
 
   @override
   void dispose() {
@@ -479,12 +576,90 @@ class _MarketCartScreenState extends ConsumerState<MarketCartScreen> {
     super.dispose();
   }
 
+  Future<void> _confirmRemove(CartItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Produk?'),
+        content: Text(
+          'Hapus ${item.product.name} dari keranjang belanja kamu?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              'Hapus',
+              style: TextStyle(color: AppColors.dangerText),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(marketProvider.notifier).removeItem(item.product.id);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final market = ref.watch(marketProvider);
+    final claimedPromos = ref.watch(agroTourismProvider).claimedPromos;
+    final appliedPromo = _selectedPromoId == null
+        ? null
+        : claimedPromos
+            .where((p) => p.id == _selectedPromoId)
+            .cast<PromoOffer?>()
+            .firstOrNull;
+    final discount = appliedPromo == null
+        ? 0
+        : (market.totalPrice * appliedPromo.discountPercent ~/ 100);
+    final grandTotal = (market.totalPrice - discount).clamp(0, market.totalPrice);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Keranjang & Checkout')),
+      appBar: AppBar(
+        title: const Text('Keranjang & Checkout'),
+        actions: [
+          if (market.cart.isNotEmpty)
+            IconButton(
+              tooltip: 'Kosongkan keranjang',
+              icon: const Icon(
+                LucideIcons.trash2,
+                color: AppColors.dangerText,
+              ),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Kosongkan Keranjang?'),
+                    content: const Text(
+                      'Semua produk di keranjang akan dihapus.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: const Text('Batal'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        child: Text(
+                          'Kosongkan',
+                          style: TextStyle(color: AppColors.dangerText),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok == true) {
+                  await ref.read(marketProvider.notifier).clearCart();
+                }
+              },
+            ),
+        ],
+      ),
       body: market.cart.isEmpty
           ? AppEmptyState(
               icon: LucideIcons.shoppingBag,
@@ -493,6 +668,7 @@ class _MarketCartScreenState extends ConsumerState<MarketCartScreen> {
                   'Yuk pilih buah dan sayur segar langsung dari petani Batu & Malang.',
               action: LikaButton(
                 label: 'Jelajahi Pasar Rakyat',
+                isFullWidth: false,
                 onPressed: () => context.go(RoutePaths.pasar),
               ),
             )
@@ -534,16 +710,24 @@ class _MarketCartScreenState extends ConsumerState<MarketCartScreen> {
                             ),
                           ),
                           IconButton(
-                            onPressed: () => ref
-                                .read(marketProvider.notifier)
-                                .updateCartQuantity(
-                                  item.product.id,
-                                  item.quantity - 1,
-                                ),
+                            tooltip: 'Kurangi',
+                            onPressed: () {
+                              if (item.quantity <= 1) {
+                                _confirmRemove(item);
+                              } else {
+                                ref
+                                    .read(marketProvider.notifier)
+                                    .updateCartQuantity(
+                                      item.product.id,
+                                      item.quantity - 1,
+                                    );
+                              }
+                            },
                             icon: const Icon(Icons.remove_circle_outline),
                           ),
                           Text('${item.quantity}', style: AppTypography.label),
                           IconButton(
+                            tooltip: 'Tambah',
                             onPressed: () => ref
                                 .read(marketProvider.notifier)
                                 .updateCartQuantity(
@@ -567,11 +751,34 @@ class _MarketCartScreenState extends ConsumerState<MarketCartScreen> {
                   controller: _addressCtrl,
                   maxLines: 2,
                   decoration: const InputDecoration(
+                    hintText: 'Masukkan alamat pengiriman lengkap...',
                     prefixIcon: Icon(Icons.location_on_outlined),
                   ),
                 ),
+                if (claimedPromos.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text('Voucher Diklaim', style: AppTypography.headingSm),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: claimedPromos
+                        .map(
+                          (p) => ChoiceChip(
+                            label: Text('${p.code} (-${p.discountPercent}%)'),
+                            selected: _selectedPromoId == p.id,
+                            onSelected: (v) => setState(
+                              () => _selectedPromoId = v ? p.id : null,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
                 const SizedBox(height: 16),
-                Text('Metode Pembayaran', style: AppTypography.headingSm),
+                Text(
+                  'Metode Pembayaran (Simulasi Offline)',
+                  style: AppTypography.headingSm,
+                ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -589,48 +796,102 @@ class _MarketCartScreenState extends ConsumerState<MarketCartScreen> {
                 const SizedBox(height: 18),
                 LikaCard(
                   color: AppColors.surfaceMuted,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
                     children: [
-                      Text('Total Pembayaran', style: AppTypography.bodyMd),
-                      Text(
-                        CurrencyFormatter.formatRp(market.totalPrice),
-                        style: AppTypography.headingMd.copyWith(
-                          color: AppColors.primary,
+                      if (discount > 0) ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Subtotal', style: AppTypography.bodySm),
+                            Text(
+                              CurrencyFormatter.formatRp(market.totalPrice),
+                              style: AppTypography.bodySm,
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Diskon Voucher',
+                              style: AppTypography.bodySm.copyWith(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            Text(
+                              '-${CurrencyFormatter.formatRp(discount)}',
+                              style: AppTypography.label.copyWith(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 14),
+                      ],
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Total Pembayaran', style: AppTypography.bodyMd),
+                          Text(
+                            CurrencyFormatter.formatRp(grandTotal),
+                            style: AppTypography.headingMd.copyWith(
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 LikaButton(
-                  label: 'Konfirmasi & Bayar',
-                  onPressed: () {
+                  label: 'Konfirmasi & Buat Pesanan',
+                  onPressed: () async {
+                    final address = _addressCtrl.text.trim();
+                    if (address.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Alamat pengiriman wajib diisi sebelum checkout.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    await ref
+                        .read(sharedPreferencesProvider)
+                        .setString(StorageKeys.deliveryAddress, address);
+
                     final first = market.cart.first;
+                    final userName =
+                        ref.read(authSessionProvider).user?.name ?? 'Sobat Agro';
                     final resi =
                         '0112${DateTime.now().millisecondsSinceEpoch.toString().substring(1)}';
-                    ref.read(ordersProvider.notifier).addOrder(
+                    await ref.read(ordersProvider.notifier).addOrder(
                           LikaOrder(
                             resiCode: resi,
                             title: market.cart.length > 1
                                 ? '${first.product.name} +${market.cart.length - 1} lainnya'
                                 : first.product.name,
                             category: 'Pasar Rakyat',
-                            recipientName: 'Cak Ka',
+                            recipientName: userName,
                             recipientRole: 'Pembeli',
-                            destinationAddress: _addressCtrl.text.trim(),
+                            destinationAddress: address,
                             originLabel: first.product.sellerName,
-                            driverStatus: 'Driver sedang menjemput paket',
-                            etaLabel: 'Est: Hari ini, 16:00 WIB',
-                            totalPrice: market.totalPrice,
+                            driverStatus:
+                                'Simulasi pengiriman: Pesanan sedang disiapkan',
+                            etaLabel: 'Estimasi offline: ±1 hari',
+                            totalPrice: grandTotal,
                             weightLabel: '${market.totalItems} pack',
                             imageAsset: first.product.imageAsset,
                             status: OrderStatus.inTransit,
                             progress: 0.35,
-                            paymentMethod: _paymentMethod,
+                            paymentMethod: '$_paymentMethod (Simulasi Offline)',
                           ),
                         );
-                    ref.read(marketProvider.notifier).clearCart();
+                    await ref.read(marketProvider.notifier).clearCart();
+                    if (!context.mounted) return;
                     context.go(RoutePaths.marketSuccess);
                   },
                 ),
@@ -655,28 +916,35 @@ class MarketSuccessScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(),
-              Container(
-                width: 96,
-                height: 96,
-                decoration: const BoxDecoration(
-                  color: AppColors.tileGreenBg,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.local_shipping_rounded,
-                  size: 48,
-                  color: AppColors.primaryBright,
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.7, end: 1.0),
+                duration: const Duration(milliseconds: 450),
+                curve: Curves.easeOutBack,
+                builder: (context, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: const BoxDecoration(
+                    color: AppColors.tileGreenBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.local_shipping_rounded,
+                    size: 48,
+                    color: AppColors.primaryBright,
+                  ),
                 ),
               ),
               const SizedBox(height: 24),
               Text(
-                'Pesanan Sedang Diproses!',
+                'Pesanan Lokal Dibuat!',
                 style: AppTypography.headingLg,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 10),
               Text(
-                'Petani mitra kami sedang menyiapkan hasil bumi segarmu. Kamu bisa melacak perjalanan kurir secara langsung.',
+                'Pesanan simulasi offline sudah tercatat di menu Pesanan. Kamu bisa membuka tampilan pelacakan pengiriman kapan saja.',
                 style: AppTypography.bodySm,
                 textAlign: TextAlign.center,
               ),

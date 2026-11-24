@@ -141,8 +141,9 @@ flutter build apk --release
 ## Hasil Verifikasi QA Terakhir
 
 - **`flutter analyze`**: `No issues found!` (`0` error & `0` warning)
-- **`flutter test`**: `7 / 7 passed` ([widget_test.dart](test/widget_test.dart) & [features_test.dart](test/features_test.dart))
+- **`flutter test`**: `11 / 11 passed` ([widget_test.dart](test/widget_test.dart) & [features_test.dart](test/features_test.dart))
 - **`flutter build apk --debug`**: Berhasil (`build/app/outputs/flutter-apk/app-debug.apk`)
+- **Offline-First Verified**: Font lokal (`assets/fonts/`), aset gambar (`assets/images/`), `OfflineAwareMap`, dan seluruh persistensi `SharedPreferences` berjalan tanpa koneksi internet.
 
 ---
 

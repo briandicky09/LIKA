@@ -1,74 +1,85 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// Typography scale built on Plus Jakarta Sans (Figma UI) and Poppins (Onboarding/Auth).
+/// Offline-bundled typography scale using Plus Jakarta Sans & Poppins.
 abstract final class AppTypography {
-  static TextStyle get displaySm => GoogleFonts.plusJakartaSans(
+  static const String _primaryFont = 'Plus Jakarta Sans';
+  static const String _ctaFont = 'Poppins';
+
+  static const TextStyle displaySm = TextStyle(
+    fontFamily: _primaryFont,
     fontSize: 26,
     fontWeight: FontWeight.w800,
     color: AppColors.inkPrimary,
     height: 1.2,
   );
 
-  static TextStyle get headingLg => GoogleFonts.plusJakartaSans(
+  static const TextStyle headingLg = TextStyle(
+    fontFamily: _primaryFont,
     fontSize: 22,
     fontWeight: FontWeight.w700,
     color: AppColors.inkPrimary,
     height: 1.25,
   );
 
-  static TextStyle get headingMd => GoogleFonts.plusJakartaSans(
+  static const TextStyle headingMd = TextStyle(
+    fontFamily: _primaryFont,
     fontSize: 18,
     fontWeight: FontWeight.w700,
     color: AppColors.inkPrimary,
     height: 1.3,
   );
 
-  static TextStyle get headingSm => GoogleFonts.plusJakartaSans(
+  static const TextStyle headingSm = TextStyle(
+    fontFamily: _primaryFont,
     fontSize: 16,
     fontWeight: FontWeight.w700,
     color: AppColors.inkPrimary,
     height: 1.35,
   );
 
-  static TextStyle get bodyMd => GoogleFonts.plusJakartaSans(
+  static const TextStyle bodyMd = TextStyle(
+    fontFamily: _primaryFont,
     fontSize: 14,
     fontWeight: FontWeight.w500,
     color: AppColors.inkPrimary,
     height: 1.45,
   );
 
-  static TextStyle get bodySm => GoogleFonts.plusJakartaSans(
+  static const TextStyle bodySm = TextStyle(
+    fontFamily: _primaryFont,
     fontSize: 13,
     fontWeight: FontWeight.w400,
     color: AppColors.inkSecondary,
     height: 1.45,
   );
 
-  static TextStyle get label => GoogleFonts.plusJakartaSans(
+  static const TextStyle label = TextStyle(
+    fontFamily: _primaryFont,
     fontSize: 12,
     fontWeight: FontWeight.w700,
     color: AppColors.inkPrimary,
     height: 1.3,
   );
 
-  static TextStyle get caption => GoogleFonts.plusJakartaSans(
+  static const TextStyle caption = TextStyle(
+    fontFamily: _primaryFont,
     fontSize: 11,
     fontWeight: FontWeight.w500,
     color: AppColors.inkMuted,
     height: 1.3,
   );
 
-  static TextStyle get buttonLg => GoogleFonts.poppins(
-    fontSize: 17,
+  static const TextStyle buttonLg = TextStyle(
+    fontFamily: _ctaFont,
+    fontSize: 16,
     fontWeight: FontWeight.w600,
     color: Colors.white,
     letterSpacing: 0.3,
   );
 
-  static TextTheme get textTheme => TextTheme(
+  static TextTheme get textTheme => const TextTheme(
     displaySmall: displaySm,
     headlineMedium: headingLg,
     headlineSmall: headingMd,

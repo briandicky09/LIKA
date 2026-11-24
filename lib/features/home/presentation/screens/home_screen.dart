@@ -1,19 +1,25 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/constants/app_assets.dart';
+import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_empty_state.dart';
+import '../../../../core/widgets/lika_button.dart';
 import '../../../../core/widgets/lika_card.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../agro_tourism/presentation/providers/agro_tourism_provider.dart';
+import '../../../authentication/presentation/providers/auth_session_provider.dart';
+import '../../../market/presentation/providers/market_provider.dart';
 import '../../../orders/presentation/providers/orders_provider.dart';
 
-/// Home screen matching Figma node 4:1201 ("Beranda").
+/// Home screen matching Figma node 4:1201 ("Beranda") with complete local search,
+/// account header, live cart badge, and interactive moment previews.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -23,30 +29,136 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final PageController _bannerCtrl = PageController();
+  final TextEditingController _searchCtrl = TextEditingController();
   int _bannerIndex = 0;
   String _searchText = '';
 
   @override
   void dispose() {
     _bannerCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _openMomentDetail(TourismMoment moment) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Consumer(
+        builder: (ctx, sheetRef, _) {
+          final current = sheetRef
+              .watch(agroTourismProvider)
+              .moments
+              .firstWhere((m) => m.id == moment.id, orElse: () => moment);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.asset(
+                    current.imageAsset,
+                    height: 220,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundImage: AssetImage(current.avatarAsset),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        current.username,
+                        style: AppTypography.label,
+                      ),
+                    ),
+                    LikaIconButton(
+                      icon: current.isLiked
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      iconColor: current.isLiked
+                          ? AppColors.accentOrange
+                          : AppColors.inkSecondary,
+                      style: LikaIconButtonStyle.tinted,
+                      tooltip: 'Sukai momen',
+                      onPressed: () => sheetRef
+                          .read(agroTourismProvider.notifier)
+                          .toggleMomentLike(current.id),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(current.title, style: AppTypography.headingMd),
+                const SizedBox(height: 4),
+                Text(
+                  '${current.likes} suka • ${current.viewsLabel} tayangan',
+                  style: AppTypography.caption,
+                ),
+                const SizedBox(height: 16),
+                LikaButton(
+                  label: 'Kunjungi Kebun Wisata',
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    context.push(RoutePaths.agroDetailPath(current.destinationId));
+                  },
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final agroState = ref.watch(agroTourismProvider);
+    final market = ref.watch(marketProvider);
+    final auth = ref.watch(authSessionProvider);
     final orders = ref.watch(ordersProvider);
-    final activeOrder = orders.firstWhere(
-      (o) => o.status == OrderStatus.inTransit,
-      orElse: () => orders.first,
-    );
 
-    final filteredMoments = _searchText.trim().isEmpty
+    final activeOrders =
+        orders.where((o) => o.status != OrderStatus.completed).toList();
+    final highlightOrder =
+        activeOrders.isNotEmpty ? activeOrders.first : (orders.isNotEmpty ? orders.first : null);
+
+    final q = _searchText.trim().toLowerCase();
+    final matchedDestinations = q.isEmpty
+        ? const <AgroDestination>[]
+        : agroState.destinations
+            .where(
+              (d) =>
+                  d.name.toLowerCase().contains(q) ||
+                  d.location.toLowerCase().contains(q) ||
+                  d.activityTag.toLowerCase().contains(q),
+            )
+            .toList();
+    final matchedProducts = q.isEmpty
+        ? const <MarketProduct>[]
+        : market.products
+            .where(
+              (p) =>
+                  p.name.toLowerCase().contains(q) ||
+                  p.tasteNotes.toLowerCase().contains(q),
+            )
+            .toList();
+    final filteredMoments = q.isEmpty
         ? agroState.moments
         : agroState.moments
-            .where((m) =>
-                m.title.toLowerCase().contains(_searchText.toLowerCase()) ||
-                m.username.toLowerCase().contains(_searchText.toLowerCase()))
+            .where(
+              (m) =>
+                  m.title.toLowerCase().contains(q) ||
+                  m.username.toLowerCase().contains(q),
+            )
             .toList();
 
     return Scaffold(
@@ -54,17 +166,75 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 108),
           children: [
-            // Search Bar Pill
+            // Greeting & Quick Profile/Cart Header
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: () => context.go(RoutePaths.bisnis),
+                  child: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: AppColors.primary,
+                    child: Text(
+                      (auth.user?.name.isNotEmpty ?? false)
+                          ? auth.user!.name[0].toUpperCase()
+                          : 'S',
+                      style: AppTypography.label.copyWith(
+                        color: Colors.white,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Halo, ${auth.user?.name ?? 'Sobat Agro'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.headingSm,
+                      ),
+                      const SizedBox(height: 2),
+                      const StatusBadge(
+                        label: 'Mode Offline Siap • Kota Batu',
+                        backgroundColor: AppColors.tileGreenBg,
+                        textColor: AppColors.primary,
+                      ),
+                    ],
+                  ),
+                ),
+                LikaIconButton(
+                  icon: LucideIcons.shoppingCart,
+                  tooltip: 'Keranjang Pasar Rakyat',
+                  badgeCount: market.totalItems,
+                  onPressed: () => context.push(RoutePaths.marketCart),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Search Bar Pill with Clear Action
             Container(
               decoration: BoxDecoration(
                 color: const Color(0xFFECEFED),
                 borderRadius: BorderRadius.circular(28),
               ),
               child: TextField(
+                controller: _searchCtrl,
                 onChanged: (v) => setState(() => _searchText = v),
                 onSubmitted: (v) {
+                  if (v.trim().isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Masukkan kata kunci buah atau wisata.'),
+                      ),
+                    );
+                    return;
+                  }
                   ref.read(agroTourismProvider.notifier).setSearchQuery(v);
                   context.go(RoutePaths.jelajah);
                 },
@@ -74,6 +244,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Icons.search_rounded,
                     color: AppColors.inkSecondary,
                   ),
+                  suffixIcon: _searchText.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Hapus pencarian',
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _searchText = '');
+                          },
+                        ),
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -85,6 +265,110 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
             ),
+
+            // Live Local Search Results when query is active
+            if (q.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                'Hasil Pencarian Lokal ("${_searchText.trim()}")',
+                style: AppTypography.headingSm,
+              ),
+              const SizedBox(height: 8),
+              if (matchedDestinations.isEmpty &&
+                  matchedProducts.isEmpty &&
+                  filteredMoments.isEmpty)
+                AppEmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: 'Tidak Ada Hasil',
+                  subtitle:
+                      'Coba kata kunci seperti "Apel", "Batu", "Sayur", atau "Stroberi".',
+                  action: LikaButton(
+                    label: 'Reset Pencarian',
+                    isFullWidth: false,
+                    size: LikaButtonSize.compact,
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() => _searchText = '');
+                    },
+                  ),
+                )
+              else ...[
+                ...matchedDestinations.map(
+                  (d) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: LikaCard(
+                      padding: const EdgeInsets.all(12),
+                      onTap: () =>
+                          context.push(RoutePaths.agroDetailPath(d.id)),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              d.imageAsset,
+                              width: 48,
+                              height: 48,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(d.name, style: AppTypography.label),
+                                Text(
+                                  'Agro Tourism • ${CurrencyFormatter.formatRp(d.price)}',
+                                  style: AppTypography.caption,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                ...matchedProducts.map(
+                  (p) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: LikaCard(
+                      padding: const EdgeInsets.all(12),
+                      onTap: () =>
+                          context.push(RoutePaths.productDetailPath(p.id)),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              p.imageAsset,
+                              width: 48,
+                              height: 48,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(p.name, style: AppTypography.label),
+                                Text(
+                                  'Pasar Rakyat • ${CurrencyFormatter.formatIdr(p.price)}',
+                                  style: AppTypography.caption,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
             const SizedBox(height: 16),
 
             // Promo Banner Carousel
@@ -180,16 +464,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       child: Row(
                         children: List.generate(agroState.promos.length, (i) {
                           final active = i == _bannerIndex;
-                          return AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            margin: const EdgeInsets.only(left: 5),
-                            height: 6,
-                            width: active ? 16 : 6,
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? Colors.white
-                                  : Colors.white.withValues(alpha: 0.45),
-                              borderRadius: BorderRadius.circular(999),
+                          return GestureDetector(
+                            onTap: () => _bannerCtrl.animateToPage(
+                              i,
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOut,
+                            ),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              margin: const EdgeInsets.only(left: 5),
+                              height: 6,
+                              width: active ? 16 : 6,
+                              decoration: BoxDecoration(
+                                color: active
+                                    ? Colors.white
+                                    : Colors.white.withValues(alpha: 0.45),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
                             ),
                           );
                         }),
@@ -279,113 +570,107 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SizedBox(height: 18),
 
             // Active Order Banner Card (PESANAN AKTIF)
-            LikaCard(
-              padding: const EdgeInsets.all(14),
-              color: const Color(0xFFF3F6F4),
-              onTap: () => context.push(
-                RoutePaths.orderTrackingPath(activeOrder.resiCode),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 4,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(999),
+            if (highlightOrder != null)
+              LikaCard(
+                padding: const EdgeInsets.all(14),
+                color: const Color(0xFFF3F6F4),
+                onTap: () => context.push(
+                  RoutePaths.orderTrackingPath(highlightOrder.resiCode),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          LucideIcons.truck,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                      ),
-                      Positioned(
-                        right: -2,
-                        top: -2,
-                        child: Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(width: 10),
+                    Stack(
+                      clipBehavior: Clip.none,
                       children: [
-                        Text(
-                          'PESANAN AKTIF',
-                          style: AppTypography.caption.copyWith(
-                            fontSize: 10,
-                            letterSpacing: 0.6,
-                            fontWeight: FontWeight.w700,
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            LucideIcons.truck,
+                            color: AppColors.primary,
+                            size: 20,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          activeOrder.destinationAddress,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.label.copyWith(fontSize: 13),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          activeOrder.driverStatus,
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
+                        Positioned(
+                          right: -2,
+                          top: -2,
+                          child: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: highlightOrder.status ==
+                                      OrderStatus.completed
+                                  ? AppColors.primaryBright
+                                  : AppColors.accentOrange,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: () => context.push(
-                      RoutePaths.orderTrackingPath(activeOrder.resiCode),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            activeOrders.isNotEmpty
+                                ? 'PESANAN AKTIF'
+                                : 'PESANAN TERAKHIR',
+                            style: AppTypography.caption.copyWith(
+                              fontSize: 10,
+                              letterSpacing: 0.6,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            highlightOrder.destinationAddress,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.label.copyWith(fontSize: 13),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            highlightOrder.driverStatus,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
+                    ),
+                    const SizedBox(width: 8),
+                    LikaButton(
+                      label: 'LACAK',
+                      variant: LikaButtonVariant.primarySolid,
+                      size: LikaButtonSize.compact,
+                      isFullWidth: false,
+                      isPill: true,
+                      onPressed: () => context.push(
+                        RoutePaths.orderTrackingPath(highlightOrder.resiCode),
                       ),
                     ),
-                    child: Text(
-                      'LACAK',
-                      style: AppTypography.caption.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             const SizedBox(height: 22),
 
             // Momen Wisata Section Header
@@ -411,17 +696,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ],
                   ),
                 ),
-                TextButton(
+                LikaButton(
+                  label: 'Lihat Semua',
+                  variant: LikaButtonVariant.text,
+                  size: LikaButtonSize.compact,
+                  isFullWidth: false,
                   onPressed: () => context.go(RoutePaths.jelajah),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    'Lihat Semua',
-                    style: AppTypography.label.copyWith(color: AppColors.primary),
-                  ),
                 ),
               ],
             ),
@@ -441,7 +721,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     onLike: () => ref
                         .read(agroTourismProvider.notifier)
                         .toggleMomentLike(moment.id),
-                    onTap: () => context.go(RoutePaths.jelajah),
+                    onTap: () => _openMomentDetail(moment),
                   );
                 },
               ),
@@ -584,14 +864,18 @@ class _MomentCard extends StatelessWidget {
                           onTap: onLike,
                           child: Row(
                             children: [
-                              Icon(
-                                moment.isLiked
-                                    ? Icons.favorite_rounded
-                                    : Icons.favorite_border_rounded,
-                                size: 14,
-                                color: moment.isLiked
-                                    ? AppColors.accentOrange
-                                    : Colors.white,
+                              AnimatedScale(
+                                scale: moment.isLiked ? 1.15 : 1.0,
+                                duration: const Duration(milliseconds: 160),
+                                child: Icon(
+                                  moment.isLiked
+                                      ? Icons.favorite_rounded
+                                      : Icons.favorite_border_rounded,
+                                  size: 16,
+                                  color: moment.isLiked
+                                      ? AppColors.accentOrange
+                                      : Colors.white,
+                                ),
                               ),
                               const SizedBox(width: 4),
                               Text(

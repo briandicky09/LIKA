@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
@@ -8,6 +8,7 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/lika_button.dart';
+import '../../../../core/widgets/lika_card.dart';
 import '../../../../core/widgets/lika_text_field.dart';
 import '../providers/auth_session_provider.dart';
 
@@ -36,12 +37,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _submitting = true);
-    await ref.read(authSessionProvider.notifier).signIn(
+    final result = await ref.read(authSessionProvider.notifier).signIn(
           identifier: _identifierCtrl.text.trim(),
+          password: _passwordCtrl.text,
           keepSignedIn: _keepSignedIn,
         );
     if (!mounted) return;
     setState(() => _submitting = false);
+    if (!result.success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message ?? 'Login gagal. Periksa data kamu.'),
+        ),
+      );
+      return;
+    }
     context.go(RoutePaths.beranda);
   }
 
@@ -70,9 +80,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    onPressed: () => context.pop(),
-                    icon: const Icon(Icons.arrow_back_rounded),
+                  child: LikaIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Kembali',
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(RoutePaths.welcome);
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -91,11 +108,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Center(
                   child: Image.asset(
                     AppAssets.logoLika,
-                    height: 135,
+                    height: 130,
                     fit: BoxFit.contain,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 LikaTextField(
                   label: 'Silahkan Masukkan Email Atau Telefon',
                   hint: 'Masukkan Email atau Telefon',
@@ -112,83 +129,99 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   obscureText: true,
                   validator: Validators.password,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Checkbox(
                       value: _keepSignedIn,
                       activeColor: AppColors.primaryBright,
-                      onChanged: (v) => setState(() => _keepSignedIn = v ?? true),
+                      onChanged: (v) =>
+                          setState(() => _keepSignedIn = v ?? true),
                     ),
-                    Text('Keep me signed in', style: AppTypography.caption),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: () => context.push(RoutePaths.forgotPassword),
-                      child: Text(
-                        'Forgot password',
-                        style: AppTypography.label.copyWith(
-                          color: AppColors.primary,
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () =>
+                            setState(() => _keepSignedIn = !_keepSignedIn),
+                        child: Text(
+                          'Keep me signed in',
+                          style: AppTypography.caption,
                         ),
                       ),
                     ),
+                    LikaButton(
+                      label: 'Forgot password',
+                      variant: LikaButtonVariant.text,
+                      size: LikaButtonSize.compact,
+                      isFullWidth: false,
+                      onPressed: () => context.push(RoutePaths.forgotPassword),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 LikaButton(
                   label: 'Sign In',
                   isLoading: _submitting,
                   onPressed: _submit,
                 ),
                 const SizedBox(height: 10),
-                OutlinedButton(
+                LikaButton(
+                  label: 'Masuk Cepat (Akun Demo Sobat Agro)',
+                  variant: LikaButtonVariant.outline,
                   onPressed: _submitting ? null : _demoLogin,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    side: const BorderSide(color: AppColors.primary),
-                  ),
-                  child: Text(
-                    'Masuk Cepat (Akun Demo Sobat Agro)',
-                    style: AppTypography.label.copyWith(color: AppColors.primary),
-                  ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
                 Row(
                   children: [
                     const Expanded(child: Divider()),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('Sign In', style: AppTypography.caption),
+                      child: Text(
+                        'Masuk Cepat Demo',
+                        style: AppTypography.caption,
+                      ),
                     ),
                     const Expanded(child: Divider()),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                const SizedBox(height: 14),
+                Wrap(
+                  alignment: WrapAlignment.spaceEvenly,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    _SocialTile(icon: Icons.g_mobiledata_rounded, onTap: _demoLogin),
-                    _SocialTile(icon: Icons.facebook_rounded, onTap: _demoLogin),
-                    _SocialTile(icon: Icons.apple_rounded, onTap: _demoLogin),
-                    _SocialTile(icon: Icons.phone_android_rounded, onTap: _demoLogin),
+                    LikaSocialAuthButton(
+                      icon: Icons.g_mobiledata_rounded,
+                      label: 'Google',
+                      onTap: _submitting ? null : _demoLogin,
+                    ),
+                    LikaSocialAuthButton(
+                      icon: Icons.facebook_rounded,
+                      label: 'Facebook',
+                      onTap: _submitting ? null : _demoLogin,
+                    ),
+                    LikaSocialAuthButton(
+                      icon: Icons.apple_rounded,
+                      label: 'Apple',
+                      onTap: _submitting ? null : _demoLogin,
+                    ),
+                    LikaSocialAuthButton(
+                      icon: Icons.phone_android_rounded,
+                      label: 'Demo HP',
+                      onTap: _submitting ? null : _demoLogin,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text("Don't have an account? ", style: AppTypography.bodySm),
-                    GestureDetector(
-                      onTap: () => context.push(RoutePaths.register),
-                      child: Text(
-                        'Sign Up',
-                        style: AppTypography.label.copyWith(
-                          color: AppColors.primaryBright,
-                          fontSize: 13,
-                        ),
-                      ),
+                    LikaButton(
+                      label: 'Sign Up',
+                      variant: LikaButtonVariant.text,
+                      size: LikaButtonSize.compact,
+                      isFullWidth: false,
+                      onPressed: () => context.push(RoutePaths.register),
                     ),
                   ],
                 ),
@@ -196,31 +229,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SocialTile extends StatelessWidget {
-  const _SocialTile({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 66,
-        height: 46,
-        decoration: BoxDecoration(
-          color: AppColors.canvas,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.borderSubtle),
-        ),
-        child: Icon(icon, size: 26, color: AppColors.inkPrimary),
       ),
     );
   }
@@ -262,14 +270,52 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
     setState(() => _loading = true);
-    await ref.read(authSessionProvider.notifier).register(
+    final result = await ref.read(authSessionProvider.notifier).register(
           name: _nameCtrl.text.trim(),
           email: _emailCtrl.text.trim(),
           phone: _phoneCtrl.text.trim(),
+          password: _passCtrl.text,
         );
     if (!mounted) return;
     setState(() => _loading = false);
+    if (!result.success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.message ?? 'Pendaftaran gagal.'),
+        ),
+      );
+      return;
+    }
     context.go(RoutePaths.registerSuccess);
+  }
+
+  void _showTermsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Syarat & Kebijakan Privasi LIKA', style: AppTypography.headingMd),
+            const SizedBox(height: 10),
+            Text(
+              'LIKA Mobile berjalan dalam mode offline-first untuk demonstrasi ekosistem agrowisata Desa Bumiaji & Kota Batu. Data akun, keranjang, pesanan, donasi, dan progres game disimpan secara lokal di perangkat Anda melalui SharedPreferences dan tidak dikirim ke server eksternal.',
+              style: AppTypography.bodySm,
+            ),
+            const SizedBox(height: 18),
+            LikaButton(
+              label: 'Saya Mengerti',
+              onPressed: () => Navigator.of(ctx).pop(),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -342,19 +388,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   obscureText: true,
                   validator: Validators.password,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
                 LikaButton(
                   label: 'Continue',
                   isLoading: _loading,
                   onPressed: _submit,
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  'By using Lika, you agree to the\nTerms and Privacy Policy.',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.caption,
+                const SizedBox(height: 14),
+                Center(
+                  child: LikaButton(
+                    label: 'Lihat Syarat & Kebijakan Privasi',
+                    variant: LikaButtonVariant.text,
+                    size: LikaButtonSize.compact,
+                    isFullWidth: false,
+                    onPressed: _showTermsSheet,
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
               ],
             ),
           ),
@@ -379,17 +429,24 @@ class RegisterSuccessScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(),
-              Container(
-                width: 96,
-                height: 96,
-                decoration: const BoxDecoration(
-                  color: AppColors.tileGreenBg,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_circle_rounded,
-                  size: 56,
-                  color: AppColors.primaryBright,
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.7, end: 1.0),
+                duration: const Duration(milliseconds: 450),
+                curve: Curves.easeOutBack,
+                builder: (context, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: const BoxDecoration(
+                    color: AppColors.tileGreenBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_circle_rounded,
+                    size: 56,
+                    color: AppColors.primaryBright,
+                  ),
                 ),
               ),
               const SizedBox(height: 24),
@@ -400,7 +457,7 @@ class RegisterSuccessScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'Selamat datang di platform agrowisata LIKA. Jelajahi kebun, belanja hasil panen segar, dan tangkap Apelmon!',
+                'Akun lokal kamu sudah aktif dan tersimpan di perangkat. Jelajahi kebun, belanja hasil panen segar, dan tangkap Apelmon!',
                 style: AppTypography.bodySm,
                 textAlign: TextAlign.center,
               ),
@@ -417,7 +474,7 @@ class RegisterSuccessScreen extends StatelessWidget {
   }
 }
 
-/// Forgot Password screen matching Figma node 4:444.
+/// Forgot Password screen (simulated offline demo flow) matching Figma node 4:444.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -445,7 +502,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         title: const Text('Lupa Kata Sandi'),
       ),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Form(
             key: _formKey,
@@ -453,9 +510,21 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const _StepProgressBar(currentStep: 1),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
+                LikaCard(
+                  color: AppColors.tileGreenBg,
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    'Mode Simulasi Offline: Tidak ada email asli yang dikirim. Kode verifikasi lokal akan ditampilkan di langkah berikutnya.',
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 Text(
-                  'Masukkan email akun LIKA kamu untuk menerima kode verifikasi reset kata sandi.',
+                  'Masukkan email akun LIKA kamu untuk memulai simulasi reset kata sandi lokal.',
                   style: AppTypography.bodySm,
                 ),
                 const SizedBox(height: 20),
@@ -469,7 +538,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 ),
                 const SizedBox(height: 24),
                 LikaButton(
-                  label: 'Kirim',
+                  label: 'Lanjutkan Verifikasi',
                   onPressed: () {
                     if (!(_formKey.currentState?.validate() ?? false)) return;
                     ref
@@ -487,7 +556,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 }
 
-/// Email OTP verification screen matching Figma node 4:457.
+/// Email OTP simulation screen matching Figma node 4:457.
 class VerifyEmailScreen extends ConsumerStatefulWidget {
   const VerifyEmailScreen({super.key});
 
@@ -506,42 +575,107 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final email =
-        ref.watch(authSessionProvider).pendingResetEmail ?? 'email kamu';
+    final auth = ref.watch(authSessionProvider);
+    final email = auth.pendingResetEmail;
+
+    if (email == null || email.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Verifikasi Email')),
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Sesi reset kata sandi belum dimulai.',
+                style: AppTypography.headingSm,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              LikaButton(
+                label: 'Kembali ke Lupa Kata Sandi',
+                onPressed: () => context.go(RoutePaths.forgotPassword),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final demoCode = auth.pendingOtpCode ?? AuthSessionNotifier.demoOtpCode;
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        title: const Text('Verifikasi Email'),
+        title: const Text('Verifikasi Simulasi'),
       ),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _StepProgressBar(currentStep: 2),
-              const SizedBox(height: 24),
-              Text(
-                'Masukkan 4 digit kode keamanan yang kami kirim ke $email.',
-                style: AppTypography.bodySm,
-              ),
               const SizedBox(height: 20),
+              LikaCard(
+                color: AppColors.tileGreenBg,
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Kode Simulasi Offline ($email)',
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Kode demo: $demoCode',
+                            style: AppTypography.headingSm.copyWith(
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    LikaButton(
+                      label: 'Isi Kode',
+                      variant: LikaButtonVariant.secondary,
+                      size: LikaButtonSize.compact,
+                      isFullWidth: false,
+                      onPressed: () =>
+                          setState(() => _otpCtrl.text = demoCode),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
               LikaTextField(
-                label: 'Kode Verifikasi',
-                hint: 'Contoh: 1234',
+                label: 'Kode Verifikasi 4 Digit',
+                hint: 'Masukkan $demoCode',
                 controller: _otpCtrl,
                 keyboardType: TextInputType.number,
                 prefixIcon: Icons.pin_outlined,
               ),
               const SizedBox(height: 24),
               LikaButton(
-                label: 'Konfirmasi Email',
+                label: 'Konfirmasi Kode',
                 onPressed: () {
-                  if (_otpCtrl.text.trim().length < 4) {
+                  final ok = ref
+                      .read(authSessionProvider.notifier)
+                      .verifyOtp(_otpCtrl.text);
+                  if (!ok) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Masukkan minimal 4 digit kode OTP'),
+                      SnackBar(
+                        content: Text(
+                          'Kode verifikasi salah. Gunakan kode simulasi $demoCode.',
+                        ),
                       ),
                     );
                     return;
@@ -558,14 +692,15 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 }
 
 /// Create New Password screen matching Figma node 4:473.
-class CreatePasswordScreen extends StatefulWidget {
+class CreatePasswordScreen extends ConsumerStatefulWidget {
   const CreatePasswordScreen({super.key});
 
   @override
-  State<CreatePasswordScreen> createState() => _CreatePasswordScreenState();
+  ConsumerState<CreatePasswordScreen> createState() =>
+      _CreatePasswordScreenState();
 }
 
-class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
+class _CreatePasswordScreenState extends ConsumerState<CreatePasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _passCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
@@ -579,6 +714,31 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = ref.watch(authSessionProvider);
+    if (!auth.otpVerified || auth.pendingResetEmail == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Buat Kata Sandi Baru')),
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Selesaikan verifikasi kode simulasi terlebih dahulu.',
+                style: AppTypography.headingSm,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              LikaButton(
+                label: 'Kembali ke Login',
+                onPressed: () => context.go(RoutePaths.login),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
@@ -586,7 +746,7 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
         title: const Text('Buat Kata Sandi Baru'),
       ),
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Form(
             key: _formKey,
@@ -615,7 +775,7 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
                 const SizedBox(height: 24),
                 LikaButton(
                   label: 'Simpan Kata Sandi',
-                  onPressed: () {
+                  onPressed: () async {
                     if (!(_formKey.currentState?.validate() ?? false)) return;
                     if (_passCtrl.text != _confirmCtrl.text) {
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -625,9 +785,15 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
                       );
                       return;
                     }
+                    await ref
+                        .read(authSessionProvider.notifier)
+                        .resetPassword(_passCtrl.text);
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Kata sandi berhasil diperbarui!'),
+                        content: Text(
+                          'Kata sandi lokal berhasil diperbarui! Silakan masuk.',
+                        ),
                       ),
                     );
                     context.go(RoutePaths.login);

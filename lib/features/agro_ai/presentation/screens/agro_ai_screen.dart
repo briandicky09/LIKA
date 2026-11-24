@@ -1,12 +1,14 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/constants/app_assets.dart';
+import '../../../../core/widgets/lika_button.dart';
 import '../providers/agro_ai_provider.dart';
 
-/// Interactive Digro (Agro AI) assistant screen.
+/// Interactive offline Digro (Agro AI) assistant screen.
 class AgroAiScreen extends ConsumerStatefulWidget {
   const AgroAiScreen({super.key});
 
@@ -16,89 +18,195 @@ class AgroAiScreen extends ConsumerStatefulWidget {
 
 class _AgroAiScreenState extends ConsumerState<AgroAiScreen> {
   final _ctrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
 
   static const List<String> _quickPrompts = [
-    'Jam terbaik petik apel?',
     'Rekomendasi kebun di Batu',
-    'Tips pilih apel Manalagi',
+    'Jam terbaik petik apel?',
+    'Varietas apel Manalagi',
+    'Info wisata & tiket',
+    'Produk UMKM Pasar Rakyat',
     'Promo hari ini',
+    'Tentang LIKA Kusuma Agro',
   ];
 
   @override
   void dispose() {
     _ctrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
-  void _send([String? text]) {
-    final msg = text ?? _ctrl.text;
-    if (msg.trim().isEmpty) return;
-    ref.read(agroAiProvider.notifier).sendPrompt(msg);
-    if (text == null) _ctrl.clear();
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> _send([String? preset]) async {
+    final msg = (preset ?? _ctrl.text).trim();
+    if (msg.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ketik pertanyaan untuk Digro terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+    if (preset == null) _ctrl.clear();
+    _scrollToBottom();
+    await ref.read(agroAiProvider.notifier).sendPrompt(msg);
+    if (mounted) _scrollToBottom();
+  }
+
+  Future<void> _confirmClear() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Percakapan?'),
+        content: const Text(
+          'Riwayat obrolan dengan Digro akan dikembalikan ke pesan awal.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              'Hapus',
+              style: TextStyle(color: AppColors.dangerText),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ref.read(agroAiProvider.notifier).clearConversation();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final messages = ref.watch(agroAiProvider);
+    final aiState = ref.watch(agroAiProvider);
+    final messages = aiState.messages;
 
     return Scaffold(
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
+            const CircleAvatar(
               radius: 16,
-              backgroundImage: const AssetImage(AppAssets.agroAiAvatar),
+              backgroundImage: AssetImage(AppAssets.agroAiAvatar),
             ),
             const SizedBox(width: 10),
-            const Text('Agro AI • Digro'),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Agro AI • Digro', style: AppTypography.headingSm),
+                Text(
+                  'Asisten Cerdas Offline',
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Hapus percakapan',
+            icon: const Icon(LucideIcons.trash2, color: AppColors.dangerText),
+            onPressed: _confirmClear,
+          ),
+        ],
       ),
       body: Column(
         children: [
           Expanded(
             child: ListView.separated(
+              controller: _scrollCtrl,
               padding: const EdgeInsets.all(16),
-              itemCount: messages.length,
+              itemCount: messages.length + (aiState.isTyping ? 1 : 0),
               separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
+                if (aiState.isTyping && index == messages.length) {
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppColors.borderHairline),
+                      ),
+                      child: Text(
+                        'Digro sedang menyiapkan jawaban...',
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.primary,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
                 final m = messages[index];
-                return Align(
-                  alignment:
-                      m.isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.78,
-                    ),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: m.isUser ? AppColors.primary : AppColors.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      border: m.isUser
-                          ? null
-                          : Border.all(color: AppColors.borderHairline),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          m.text,
-                          style: AppTypography.bodySm.copyWith(
-                            color: m.isUser ? Colors.white : AppColors.inkPrimary,
+                return TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.0, end: 1.0),
+                  duration: const Duration(milliseconds: 220),
+                  builder: (context, opacity, child) =>
+                      Opacity(opacity: opacity, child: child),
+                  child: Align(
+                    alignment:
+                        m.isUser ? Alignment.centerRight : Alignment.centerLeft,
+                    child: Container(
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.of(context).size.width * 0.78,
+                      ),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: m.isUser ? AppColors.primary : AppColors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: m.isUser
+                            ? null
+                            : Border.all(color: AppColors.borderHairline),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            m.text,
+                            style: AppTypography.bodySm.copyWith(
+                              color:
+                                  m.isUser ? Colors.white : AppColors.inkPrimary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          m.timeLabel,
-                          style: AppTypography.caption.copyWith(
-                            fontSize: 10,
-                            color: m.isUser
-                                ? Colors.white.withValues(alpha: 0.75)
-                                : AppColors.inkMuted,
+                          const SizedBox(height: 4),
+                          Text(
+                            m.timeLabel,
+                            style: AppTypography.caption.copyWith(
+                              fontSize: 10,
+                              color: m.isUser
+                                  ? Colors.white.withValues(alpha: 0.75)
+                                  : AppColors.inkMuted,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 );
@@ -106,7 +214,7 @@ class _AgroAiScreenState extends ConsumerState<AgroAiScreen> {
             ),
           ),
           SizedBox(
-            height: 42,
+            height: 44,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -119,7 +227,9 @@ class _AgroAiScreenState extends ConsumerState<AgroAiScreen> {
                   color: AppColors.primary,
                   fontWeight: FontWeight.w700,
                 ),
-                onPressed: () => _send(_quickPrompts[index]),
+                onPressed: aiState.isTyping
+                    ? null
+                    : () => _send(_quickPrompts[index]),
               ),
             ),
           ),
@@ -132,6 +242,7 @@ class _AgroAiScreenState extends ConsumerState<AgroAiScreen> {
                   Expanded(
                     child: TextField(
                       controller: _ctrl,
+                      textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       decoration: const InputDecoration(
                         hintText: 'Tanya Digro tentang kebun atau buah...',
@@ -139,13 +250,12 @@ class _AgroAiScreenState extends ConsumerState<AgroAiScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: AppColors.primary,
-                    child: IconButton(
-                      onPressed: _send,
-                      icon: const Icon(Icons.send_rounded, color: Colors.white),
-                    ),
+                  LikaIconButton(
+                    icon: Icons.send_rounded,
+                    tooltip: 'Kirim pertanyaan',
+                    style: LikaIconButtonStyle.tinted,
+                    iconColor: AppColors.primary,
+                    onPressed: aiState.isTyping ? null : () => _send(),
                   ),
                 ],
               ),

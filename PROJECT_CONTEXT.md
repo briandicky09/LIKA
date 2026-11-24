@@ -2,7 +2,7 @@
 
 > **Dokumentasi Konteks Komprehensif Proyek Aplikasi Mobile Cross-Platform LIKA (Layanan Interaktif Kusuma Agro — Flutter & Dart — Android & iOS)**
 >
-> *Terakhir diperbarui: 24 November 2026 | Status Proyek: **Implementasi UI/State Lengkap, Lolos `flutter analyze` & `flutter test`, Build APK Terverifikasi, Terpasang di Perangkat Fisik & Ter-push ke GitHub***
+> *Terakhir diperbarui: 24 November 2026 | Status Proyek: **Final Polish Selesai — 100% Offline-First, Bundled Fonts, OfflineAwareMap, CTA System Lengkap, 11/11 Tests Pass, & Debug APK Terverifikasi***
 
 ---
 
@@ -25,15 +25,15 @@ Aplikasi ini dibangun dengan menyamakan standar rekayasa, arsitektur *feature-fi
 | :--- | :--- | :--- |
 | **Foundation & Android/iOS** | **Selesai** | Proyek Flutter `3.50.0` + Dart `3.14.0`, `applicationId: com.lika.mobile`, `minSdk >= 23`, `android:label="LIKA"`, izin `INTERNET`, dan `material_ui`. |
 | **Figma Asset Extraction** | **Selesai** | 26 file PNG resmi dari Figma diekstrak ke `assets/images/` dan didaftarkan di `AppAssets`. |
-| **Design System & Core** | **Selesai** | `AppColors`, `AppSpacing`, `AppRadii`, `AppTypography`, `AppTheme`, `CurrencyFormatter`, `Validators`, dan 5 widget reusable (`LikaButton`, `LikaCard`, `LikaTextField`, `StatusBadge`, `AppEmptyState`). |
-| **Onboarding & Autentikasi** | **Selesai** | `SplashScreen`, `OnboardingScreen` (5 slide), `WelcomeScreen`, `LoginScreen` (+ Masuk Cepat Akun Demo), `RegisterScreen`, `RegisterSuccessScreen`, `ForgotPasswordScreen`, `VerifyEmailScreen`, `CreatePasswordScreen`. |
-| **5-Tab Main Shell & Beranda** | **Selesai** | `MainShell` floating rounded bottom nav (`Beranda`, `Jelajah`, `Pasar`, `Pesanan`, `Bisnis`), promo carousel, 6 quick tiles, kartu `PESANAN AKTIF`, dan `Momen Wisata`. |
-| **Agro Tourism (`Jelajah`)** | **Selesai** | Katalog & filter (`Semua`, `Petik Apel`, `Kebun Sayur`), peta OpenStreetMap (`AgroMapScreen`), promo voucher (`PromoPackagesScreen`), detail paket (`PackageDetailScreen`), pembayaran (`PaymentMethodScreen`), dan konfirmasi (`BookingSuccessScreen`). |
-| **Pasar Rakyat (`Pasar`)** | **Selesai** | Katalog komoditas (`Komoditas`, `Popular`, `Recommended`), detail produk (`ProductDetailScreen`) dengan stepper kuantitas & total harga langsung, keranjang & checkout (`MarketCartScreen`, `MarketSuccessScreen`). |
-| **Pesanan & Lacak Pengiriman** | **Selesai** | `OrdersScreen` dan `OrderTrackingScreen` dengan peta rute `flutter_map`, status kurir, kode resi, info penerima/berat/alamat, dan tombol `Konfirmasi Penerimaan`. |
-| **UMKM Kita (`Bisnis`)** | **Selesai** | `UmkmDashboardScreen` dengan shortcut `Pesanan Baru`, `Lacak Pesanan`, progress bar `Pesanan Saat Ini`, kartu akun mitra, dan logout. |
-| **Games, Donasi & Agro AI** | **Selesai** | `GamesHomeScreen` (`LVL 12 • 450 XP`), `GameArenaScreen` (OSM), `CatchApelmonScreen`, `GameBasketScreen`, `DonationScreen`, dan chat interaktif `AgroAiScreen` (*Digro*). |
-| **QA, Build & GitHub** | **Selesai** | `flutter analyze` (`0 issues`), `flutter test` (`7/7 passed`), `app-debug.apk` ter-build, terpasang di TECNO LJ6, serta ter-push ke `https://github.com/briandicky09/LIKA`. |
+| **Design System & Core** | **Selesai** | `AppColors`, `AppSpacing`, `AppRadii`, `AppTypography` (font lokal **Plus Jakarta Sans** & **Poppins** di `assets/fonts/`), `AppTheme`, `OfflineAwareMap`, dan sistem CTA `LikaButton`/`LikaIconButton`/`LikaFab`/`LikaSocialAuthButton`. |
+| **Onboarding & Autentikasi** | **Selesai** | `SplashScreen` (animasi masuk), `OnboardingScreen` (5 slide), `WelcomeScreen`, `LoginScreen` (+ validasi password lokal & Masuk Cepat Demo), `RegisterScreen`, `RegisterSuccessScreen`, dan simulasi offline `ForgotPassword` → `VerifyEmail` (`2468`) → `CreatePassword`. |
+| **5-Tab Main Shell & Beranda** | **Selesai** | `MainShell` floating rounded bottom nav (`Beranda`, `Jelajah`, `Pasar`, `Pesanan`, `Bisnis`), header sapaan & keranjang, pencarian lokal lintas modul, promo carousel, 6 quick tiles, kartu `PESANAN AKTIF`, dan detail modal `Momen Wisata`. |
+| **Agro Tourism (`Jelajah`)** | **Selesai** | Katalog & filter (`Semua`, `Petik Apel`, `Kebun Sayur`), `OfflineAwareMap` (`AgroMapScreen`), promo voucher persisten (`PromoPackagesScreen`), detail paket (`PackageDetailScreen`) + tulis ulasan & tanya pengelola, tanggal kunjungan & diskon voucher (`PaymentMethodScreen`). |
+| **Pasar Rakyat (`Pasar`)** | **Selesai** | Pencarian & katalog komoditas, detail produk (`ProductDetailScreen`) dengan stepper `48dp` & aksi `+ Keranjang` / `Pesan Sekarang`, keranjang persisten (`MarketCartScreen`) dengan validasi alamat & dialog hapus item. |
+| **Pesanan & Lacak Pengiriman** | **Selesai** | `OrdersScreen` dengan tab filter (`Semua`, `Aktif`, `Selesai`), `OrderTrackingScreen` memakai `OfflineAwareMap`, timeline status lokal, dan dialog konfirmasi anti-duplikasi. |
+| **UMKM Kita (`Bisnis`)** | **Selesai** | `UmkmDashboardScreen` dengan ringkasan statistik 2×2 dari data pesanan lokal, ubah alamat pengiriman & profil demo, serta konfirmasi logout. |
+| **Games, Donasi & Agro AI** | **Selesai** | `GamesHomeScreen`, `GameArenaScreen` (`OfflineAwareMap`), `CatchApelmonScreen`, `GameBasketScreen` (validasi biaya `xpCost` & reset progres), `DonationScreen` (validasi min. Rp 5.000 & riwayat simulasi), dan chat offline `AgroAiScreen` (*Digro*). |
+| **QA, Build & GitHub** | **Selesai** | `flutter analyze` (`0 issues`), `flutter test` (`11/11 passed`), `app-debug.apk` ter-build; build awal terpasang di TECNO LJ6 (re-install build final menunggu koneksi USB device). |
 
 ---
 
@@ -197,7 +197,7 @@ Apabila LIKA nantinya dihubungkan ke backend REST API (misalnya Laravel + Sanctu
 # 1. Verifikasi dependensi, analisis statis, & automated tests
 flutter pub get
 flutter analyze                     # Terverifikasi: No issues found!
-flutter test                        # Terverifikasi: 7/7 tests passed
+flutter test                        # Terverifikasi: 11/11 tests passed
 
 # 2. Jalankan langsung di HP Android fisik (TECNO LJ6 / USB Debugging)
 adb devices

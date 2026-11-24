@@ -1,9 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
@@ -14,19 +14,39 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/lika_button.dart';
 import '../../../../core/widgets/lika_card.dart';
+import '../../../../core/widgets/offline_aware_map.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../providers/agro_tourism_provider.dart';
 
 /// Agro Tourism catalog matching Figma node 4:1402 ("Page Agro Tourism").
-class AgroTourismScreen extends ConsumerWidget {
+class AgroTourismScreen extends ConsumerStatefulWidget {
   const AgroTourismScreen({super.key});
 
+  @override
+  ConsumerState<AgroTourismScreen> createState() => _AgroTourismScreenState();
+}
+
+class _AgroTourismScreenState extends ConsumerState<AgroTourismScreen> {
+  final TextEditingController _searchCtrl = TextEditingController();
   static const List<String> _categories = ['Semua', 'Petik Apel', 'Kebun Sayur'];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(agroTourismProvider);
     final items = state.filteredDestinations;
+
+    if (_searchCtrl.text != state.searchQuery) {
+      _searchCtrl.text = state.searchQuery;
+      _searchCtrl.selection = TextSelection.fromPosition(
+        TextPosition(offset: _searchCtrl.text.length),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -35,13 +55,26 @@ class AgroTourismScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
           children: [
-            // Search Input
+            // Search Input with clear action
             TextField(
+              controller: _searchCtrl,
               onChanged: (v) =>
                   ref.read(agroTourismProvider.notifier).setSearchQuery(v),
               decoration: InputDecoration(
                 hintText: 'Cari kebun, aktivitas, atau kota...',
                 prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: state.searchQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          ref
+                              .read(agroTourismProvider.notifier)
+                              .setSearchQuery('');
+                        },
+                      ),
                 fillColor: AppColors.surface,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(28),
@@ -169,22 +202,13 @@ class AgroTourismScreen extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        ElevatedButton(
+                        LikaButton(
+                          label: 'KLAIM PROMO',
+                          variant: LikaButtonVariant.cream,
+                          size: LikaButtonSize.compact,
+                          isFullWidth: false,
+                          isPill: true,
                           onPressed: () => context.push(RoutePaths.agroPromo),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppColors.primary,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                          ),
-                          child: Text(
-                            'KLAIM PROMO',
-                            style: AppTypography.label.copyWith(
-                              color: AppColors.primary,
-                            ),
-                          ),
                         ),
                       ],
                     ),
@@ -192,7 +216,7 @@ class AgroTourismScreen extends ConsumerWidget {
                   const SizedBox(width: 10),
                   Icon(
                     LucideIcons.ticketPercent,
-                    size: 64,
+                    size: 56,
                     color: Colors.white.withValues(alpha: 0.25),
                   ),
                 ],
@@ -211,19 +235,16 @@ class AgroTourismScreen extends ConsumerWidget {
                     style: AppTypography.headingMd,
                   ),
                 ),
-                TextButton(
-                  onPressed: () => ref
-                      .read(agroTourismProvider.notifier)
-                      .setCategory('Semua'),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    'Lihat Semua',
-                    style: AppTypography.label.copyWith(color: AppColors.primary),
-                  ),
+                LikaButton(
+                  label: 'Lihat Semua',
+                  variant: LikaButtonVariant.text,
+                  size: LikaButtonSize.compact,
+                  isFullWidth: false,
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    ref.read(agroTourismProvider.notifier).setCategory('Semua');
+                    ref.read(agroTourismProvider.notifier).setSearchQuery('');
+                  },
                 ),
               ],
             ),
@@ -233,10 +254,13 @@ class AgroTourismScreen extends ConsumerWidget {
               AppEmptyState(
                 icon: LucideIcons.trees,
                 title: 'Kebun Tidak Ditemukan',
-                subtitle: 'Coba ubah kata kunci pencarian atau pilih kategori Semua.',
+                subtitle:
+                    'Coba ubah kata kunci pencarian atau pilih kategori Semua.',
                 action: LikaButton(
                   label: 'Reset Filter',
+                  isFullWidth: false,
                   onPressed: () {
+                    _searchCtrl.clear();
                     ref.read(agroTourismProvider.notifier).setCategory('Semua');
                     ref.read(agroTourismProvider.notifier).setSearchQuery('');
                   },
@@ -281,11 +305,11 @@ class AgroTourismScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'TIPS DARI DIGRO',
+                          'TIPS DARI DIGRO • KETUK UNTUK CHAT',
                           style: AppTypography.caption.copyWith(
                             color: AppColors.primary,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.6,
+                            letterSpacing: 0.5,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -375,23 +399,17 @@ class _DestinationCard extends StatelessWidget {
                 ),
               ),
               Positioned(
-                right: 12,
-                top: 12,
-                child: InkWell(
-                  onTap: onFavToggle,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.38),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                      color: isFav ? AppColors.accentOrange : Colors.white,
-                      size: 19,
-                    ),
-                  ),
+                right: 10,
+                top: 10,
+                child: LikaIconButton(
+                  icon: isFav
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  iconColor: isFav ? AppColors.accentOrange : Colors.white,
+                  style: LikaIconButtonStyle.translucent,
+                  size: 40,
+                  tooltip: isFav ? 'Hapus dari favorit' : 'Simpan ke favorit',
+                  onPressed: onFavToggle,
                 ),
               ),
             ],
@@ -467,7 +485,10 @@ class _DestinationCard extends StatelessWidget {
                           color: AppColors.inkMuted,
                         ),
                         const SizedBox(width: 4),
-                        Text(destination.distanceLabel, style: AppTypography.caption),
+                        Text(
+                          destination.distanceLabel,
+                          style: AppTypography.caption,
+                        ),
                       ],
                     ),
                     Row(
@@ -493,8 +514,8 @@ class _DestinationCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 LikaButton(
                   label: 'Pesan Sekarang',
-                  height: 44,
-                  borderRadius: 999,
+                  isPill: true,
+                  size: LikaButtonSize.compact,
                   onPressed: onTap,
                 ),
               ],
@@ -506,7 +527,7 @@ class _DestinationCard extends StatelessWidget {
   }
 }
 
-/// Interactive OSM map matching Figma node 4:1569 ("gmaps umkm apel").
+/// Interactive OfflineAwareMap matching Figma node 4:1569 ("gmaps umkm apel").
 class AgroMapScreen extends ConsumerStatefulWidget {
   const AgroMapScreen({super.key});
 
@@ -526,51 +547,42 @@ class _AgroMapScreenState extends ConsumerState<AgroMapScreen> {
       appBar: AppBar(title: const Text('Peta Agrowisata Batu')),
       body: Stack(
         children: [
-          FlutterMap(
-            options: MapOptions(
-              initialCenter: LatLng(selected.latitude, selected.longitude),
-              initialZoom: 13.0,
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.lika.mobile',
-              ),
-              MarkerLayer(
-                markers: List.generate(destinations.length, (i) {
-                  final d = destinations[i];
-                  final isCurrent = i == _selectedIdx;
-                  return Marker(
-                    point: LatLng(d.latitude, d.longitude),
-                    width: 46,
-                    height: 46,
-                    child: GestureDetector(
-                      onTap: () => setState(() => _selectedIdx = i),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: isCurrent
-                              ? AppColors.primary
-                              : AppColors.primaryBright,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 3),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.2),
-                              blurRadius: 6,
-                            ),
-                          ],
+          OfflineAwareMap(
+            initialCenter: LatLng(selected.latitude, selected.longitude),
+            initialZoom: 13.0,
+            offlineLabel: 'Peta Kebun Offline • Kota Batu',
+            markers: List.generate(destinations.length, (i) {
+              final d = destinations[i];
+              final isCurrent = i == _selectedIdx;
+              return Marker(
+                point: LatLng(d.latitude, d.longitude),
+                width: 48,
+                height: 48,
+                child: GestureDetector(
+                  onTap: () => setState(() => _selectedIdx = i),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: isCurrent
+                          ? AppColors.primary
+                          : AppColors.primaryBright,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          blurRadius: 6,
                         ),
-                        child: const Icon(
-                          LucideIcons.trees,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
+                      ],
                     ),
-                  );
-                }),
-              ),
-            ],
+                    child: const Icon(
+                      LucideIcons.trees,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ),
+              );
+            }),
           ),
           Positioned(
             left: 16,
@@ -598,7 +610,10 @@ class _AgroMapScreenState extends ConsumerState<AgroMapScreen> {
                       children: [
                         Text(selected.name, style: AppTypography.headingSm),
                         const SizedBox(height: 4),
-                        Text(selected.distanceLabel, style: AppTypography.caption),
+                        Text(
+                          selected.distanceLabel,
+                          style: AppTypography.caption,
+                        ),
                         const SizedBox(height: 6),
                         Text(
                           CurrencyFormatter.formatRp(selected.price),
@@ -662,21 +677,24 @@ class PromoPackagesScreen extends ConsumerWidget {
                 Text(promo.subtitle, style: AppTypography.bodySm),
                 const SizedBox(height: 14),
                 LikaButton(
-                  label: promo.claimed ? 'Promo Diklaim' : 'Klaim Voucher',
+                  label: promo.claimed ? 'Voucher Sudah Diklaim' : 'Klaim Voucher',
                   variant: promo.claimed
-                      ? LikaButtonVariant.outline
+                      ? LikaButtonVariant.success
                       : LikaButtonVariant.primaryGradient,
-                  height: 44,
+                  size: LikaButtonSize.compact,
                   onPressed: promo.claimed
                       ? null
-                      : () {
-                          ref
+                      : () async {
+                          final ok = await ref
                               .read(agroTourismProvider.notifier)
                               .claimPromo(promo.id);
+                          if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                'Voucher ${promo.code} berhasil diklaim!',
+                                ok
+                                    ? 'Voucher ${promo.code} berhasil diklaim & tersimpan!'
+                                    : 'Voucher ${promo.code} sudah pernah diklaim.',
                               ),
                             ),
                           );

@@ -4,7 +4,7 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 
 /// Soft elevated rounded surface card consistent across LIKA screens.
-class LikaCard extends StatelessWidget {
+class LikaCard extends StatefulWidget {
   const LikaCard({
     super.key,
     required this.child,
@@ -25,15 +25,22 @@ class LikaCard extends StatelessWidget {
   final Color? borderColor;
 
   @override
+  State<LikaCard> createState() => _LikaCardState();
+}
+
+class _LikaCardState extends State<LikaCard> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(borderRadius ?? AppRadii.lg);
-    final box = Container(
-      margin: margin,
+    final radius = BorderRadius.circular(widget.borderRadius ?? AppRadii.lg);
+    final card = Container(
+      margin: widget.margin,
       decoration: BoxDecoration(
-        color: color,
+        color: widget.color,
         borderRadius: radius,
         border: Border.all(
-          color: borderColor ?? AppColors.borderHairline,
+          color: widget.borderColor ?? AppColors.borderHairline,
           width: 1,
         ),
         boxShadow: [
@@ -48,12 +55,25 @@ class LikaCard extends StatelessWidget {
         color: Colors.transparent,
         borderRadius: radius,
         child: InkWell(
-          onTap: onTap,
+          onTap: widget.onTap,
+          onHighlightChanged: widget.onTap == null
+              ? null
+              : (v) {
+                  if (mounted) setState(() => _pressed = v);
+                },
           borderRadius: radius,
-          child: Padding(padding: padding, child: child),
+          child: Padding(padding: widget.padding, child: widget.child),
         ),
       ),
     );
-    return box;
+
+    if (widget.onTap == null) return card;
+
+    return AnimatedScale(
+      scale: _pressed ? 0.985 : 1.0,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOut,
+      child: card,
+    );
   }
 }

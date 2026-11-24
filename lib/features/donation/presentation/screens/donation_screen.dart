@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
@@ -8,9 +8,11 @@ import '../../../../core/constants/app_assets.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/lika_button.dart';
 import '../../../../core/widgets/lika_card.dart';
+import '../../../../core/widgets/status_badge.dart';
+import '../../../authentication/presentation/providers/auth_session_provider.dart';
 import '../providers/donation_provider.dart';
 
-/// Donation screen matching Figma node 4:2354 ("Donasi Petani Apel").
+/// Donation screen matching Figma node 4:2354 ("Donasi Petani Apel") with strict validation & offline history.
 class DonationScreen extends ConsumerStatefulWidget {
   const DonationScreen({super.key});
 
@@ -21,10 +23,10 @@ class DonationScreen extends ConsumerStatefulWidget {
 class _DonationScreenState extends ConsumerState<DonationScreen> {
   final _customCtrl = TextEditingController();
   static const List<int> _nominals = [10000, 25000, 50000, 100000];
-  static const List<({String name, IconData icon})> _methods = [
-    (name: 'E-wallet', icon: LucideIcons.wallet),
-    (name: 'QRIS', icon: Icons.qr_code_2_rounded),
-    (name: 'Transfer Bank', icon: LucideIcons.landmark),
+  static const List<({String name, String desc, IconData icon})> _methods = [
+    (name: 'E-wallet', desc: 'GoPay / OVO / DANA', icon: LucideIcons.wallet),
+    (name: 'QRIS', desc: 'Scan QR Nasional', icon: Icons.qr_code_2_rounded),
+    (name: 'Transfer Bank', desc: 'VA Bank Lokal', icon: LucideIcons.landmark),
   ];
 
   @override
@@ -33,24 +35,122 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    final customAmount = int.tryParse(
-      _customCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+  void _openAllMethodsSheet(String currentMethod) {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Pilih Metode Simulasi Donasi',
+              style: AppTypography.headingMd,
+            ),
+            const SizedBox(height: 12),
+            ..._methods.map(
+              (m) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: LikaCard(
+                  borderColor: currentMethod == m.name
+                      ? AppColors.primaryBright
+                      : AppColors.borderHairline,
+                  onTap: () {
+                    ref.read(donationProvider.notifier).selectMethod(m.name);
+                    Navigator.of(ctx).pop();
+                  },
+                  child: Row(
+                    children: [
+                      Icon(m.icon, color: AppColors.primary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(m.name, style: AppTypography.label),
+                            Text(m.desc, style: AppTypography.caption),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        currentMethod == m.name
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.radio_button_off_rounded,
+                        color: currentMethod == m.name
+                            ? AppColors.primary
+                            : AppColors.inkMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
+  }
+
+  Future<void> _submit() async {
     final state = ref.read(donationProvider);
-    final amount =
-        (customAmount != null && customAmount > 0) ? customAmount : state.selectedNominal;
+    final rawCustom = _customCtrl.text.trim();
+    int amount = state.selectedNominal;
 
-    await ref.read(donationProvider.notifier).donate(amount);
+    if (rawCustom.isNotEmpty) {
+      final parsed = int.tryParse(rawCustom.replaceAll(RegExp(r'[^0-9]'), ''));
+      if (parsed == null || parsed < DonationNotifier.minDonationAmount) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Nominal donasi minimal ${CurrencyFormatter.formatRp(DonationNotifier.minDonationAmount)}.',
+            ),
+          ),
+        );
+        return;
+      }
+      amount = parsed;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Konfirmasi Donasi Simulasi'),
+        content: Text(
+          'Salurkan donasi simulasi offline sebesar ${CurrencyFormatter.formatRp(amount)} via ${state.selectedMethod}${state.anonymous ? ' (Anonim)' : ''}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Lanjutkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final userName =
+        ref.read(authSessionProvider).user?.name ?? 'Sobat Agro';
+    final ok = await ref
+        .read(donationProvider.notifier)
+        .donate(amount, donorName: userName);
+    if (!ok) return;
+
     _customCtrl.clear();
-
     if (!mounted) return;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Terima Kasih Sobat Agro!'),
         content: Text(
-          'Donasi sebesar ${CurrencyFormatter.formatRp(amount)} melalui ${state.selectedMethod} berhasil disalurkan untuk petani apel Batu.',
+          'Simulasi donasi offline sebesar ${CurrencyFormatter.formatRp(amount)} melalui ${state.selectedMethod} berhasil dicatat di perangkat.',
         ),
         actions: [
           TextButton(
@@ -97,6 +197,12 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const StatusBadge(
+                  label: 'SIMULASI DONASI OFFLINE',
+                  backgroundColor: AppColors.tileGreenBg,
+                  textColor: AppColors.primary,
+                ),
+                const SizedBox(height: 10),
                 Text(state.title, style: AppTypography.headingMd),
                 const SizedBox(height: 8),
                 Text(state.description, style: AppTypography.bodySm),
@@ -161,7 +267,8 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
                   ref.read(donationProvider.notifier).selectNominal(amount);
                 },
                 borderRadius: BorderRadius.circular(999),
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
                   decoration: BoxDecoration(
                     gradient: selected ? AppColors.bannerGradient : null,
                     color: selected ? null : AppColors.surface,
@@ -192,7 +299,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
             keyboardType: TextInputType.number,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Masukkan nominal lain',
+              hintText: 'Masukkan nominal lain (min. Rp 5.000)',
               prefixText: 'Rp  ',
               prefixStyle: AppTypography.label,
               fillColor: const Color(0xFFEAECEB),
@@ -210,17 +317,22 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
 
           Row(
             children: [
-              Text('Metode Pembayaran', style: AppTypography.headingSm),
-              const Spacer(),
-              Text(
-                'Lihat Semua',
-                style: AppTypography.label.copyWith(
-                  color: AppColors.accentBrown,
+              Expanded(
+                child: Text(
+                  'Metode Pembayaran',
+                  style: AppTypography.headingSm,
                 ),
+              ),
+              LikaButton(
+                label: 'Lihat Semua',
+                variant: LikaButtonVariant.text,
+                size: LikaButtonSize.compact,
+                isFullWidth: false,
+                onPressed: () => _openAllMethodsSheet(state.selectedMethod),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: _methods.map((m) {
               final selected = state.selectedMethod == m.name;
@@ -259,7 +371,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
               );
             }).toList(),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -280,10 +392,52 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
           const SizedBox(height: 16),
 
           LikaButton(
-            label: 'Donasi Sekarang',
-            borderRadius: 999,
+            label: 'Donasi Sekarang (Simulasi)',
+            isPill: true,
             onPressed: _submit,
           ),
+
+          if (state.history.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text('Riwayat Donasi Simulasi', style: AppTypography.headingSm),
+            const SizedBox(height: 10),
+            ...state.history.take(5).map(
+                  (h) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: LikaCard(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            LucideIcons.heartHandshake,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(h.donorLabel, style: AppTypography.label),
+                                Text(
+                                  '${h.method} • ${h.timeLabel}',
+                                  style: AppTypography.caption,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            CurrencyFormatter.formatRp(h.amount),
+                            style: AppTypography.label.copyWith(
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+          ],
         ],
       ),
     );

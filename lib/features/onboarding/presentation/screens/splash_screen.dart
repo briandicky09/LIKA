@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
@@ -8,7 +8,7 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../authentication/presentation/providers/auth_session_provider.dart';
 
-/// Initial splash screen that routes to Onboarding, Welcome, or Beranda.
+/// Initial splash screen with smooth entrance animation that routes to Onboarding, Welcome, or Beranda.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -77,44 +77,53 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             ),
             SafeArea(
               child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Agrowisata Platform',
-                      style: AppTypography.headingMd.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    Image.asset(
-                      AppAssets.logoLika,
-                      width: 240,
-                      height: 200,
-                      fit: BoxFit.contain,
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'LIKA',
-                      style: AppTypography.displaySm.copyWith(
-                        fontSize: 40,
-                        letterSpacing: 4,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 36),
-                      child: Text(
-                        'Layanan Interaktif Kusuma Agro\nKota Batu & Malang',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.bodyMd.copyWith(
-                          color: Colors.white.withValues(alpha: 0.95),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.88, end: 1.0),
+                  duration: const Duration(milliseconds: 650),
+                  curve: Curves.easeOutBack,
+                  builder: (context, value, child) => Opacity(
+                    opacity: ((value - 0.88) / 0.12).clamp(0.0, 1.0),
+                    child: Transform.scale(scale: value, child: child),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Agrowisata Platform',
+                        style: AppTypography.headingMd.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 28),
+                      Image.asset(
+                        AppAssets.logoLika,
+                        width: 220,
+                        height: 185,
+                        fit: BoxFit.contain,
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        'LIKA',
+                        style: AppTypography.displaySm.copyWith(
+                          fontSize: 40,
+                          letterSpacing: 4,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 36),
+                        child: Text(
+                          'Layanan Interaktif Kusuma Agro\nKota Batu & Malang',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.bodyMd.copyWith(
+                            color: Colors.white.withValues(alpha: 0.95),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
