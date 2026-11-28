@@ -6,7 +6,8 @@ import '../constants/app_assets.dart';
 
 enum LikaLogoVariant { horizontal, vertical, symbol, splash }
 
-/// Renders the exact original LIKA Figma logo cleanly across Splash, Welcome, Login & AppBar.
+/// Displays the official Figma LIKA logo inside a unified, high-contrast
+/// deep-agro-green badge so both the ribbon emblem and white "LIKA" wordmark stand out.
 class LikaLogo extends StatelessWidget {
   const LikaLogo({
     super.key,
@@ -19,30 +20,12 @@ class LikaLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final logoImage = Image.asset(
-      AppAssets.logoLika,
-      height: height,
-      fit: BoxFit.contain,
-    );
-
     if (variant == LikaLogoVariant.horizontal) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ClipRect(
-            child: SizedBox(
-              width: height * 1.45,
-              height: height * 1.1,
-              child: Transform.scale(
-                scale: 1.9,
-                child: Image.asset(
-                  AppAssets.logoLika,
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
+          _LogoTile(size: height * 1.15),
+          const SizedBox(width: 9),
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,7 +44,7 @@ class LikaLogo extends StatelessWidget {
                 style: AppTypography.caption.copyWith(
                   fontSize: 10,
                   color: AppColors.inkSecondary,
-                  height: 1.1,
+                  height: 1.15,
                 ),
               ),
             ],
@@ -70,13 +53,51 @@ class LikaLogo extends StatelessWidget {
       );
     }
 
-    return ClipRect(
-      child: SizedBox(
-        height: height,
-        child: Transform.scale(
-          scale: 1.65,
-          child: logoImage,
-        ),
+    if (variant == LikaLogoVariant.symbol) {
+      return _LogoTile(size: height);
+    }
+
+    return _LogoTile(
+      size: height,
+      borderRadius: (height * 0.24).clamp(16.0, 44.0),
+      padding: (height * 0.1).clamp(8.0, 20.0),
+    );
+  }
+}
+
+class _LogoTile extends StatelessWidget {
+  const _LogoTile({
+    required this.size,
+    this.borderRadius,
+    this.padding,
+  });
+
+  final double size;
+  final double? borderRadius;
+  final double? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = borderRadius ?? (size * 0.26).clamp(8.0, 28.0);
+    final innerPad = padding ?? (size * 0.12).clamp(3.0, 14.0);
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(innerPad),
+      decoration: BoxDecoration(
+        color: AppColors.primaryDark,
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryDark.withValues(alpha: 0.16),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Image.asset(
+        AppAssets.logoLika,
+        fit: BoxFit.contain,
       ),
     );
   }
