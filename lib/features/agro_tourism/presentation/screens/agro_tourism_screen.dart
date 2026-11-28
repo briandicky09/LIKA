@@ -14,11 +14,14 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/lika_button.dart';
 import '../../../../core/widgets/lika_card.dart';
+import '../../../../core/widgets/lika_image.dart';
 import '../../../../core/widgets/offline_aware_map.dart';
+import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../providers/agro_tourism_provider.dart';
 
-/// Agro Tourism catalog matching Figma node 4:1402 ("Page Agro Tourism").
+/// Mobile-first Agro Tourism catalog with AppBar, sticky filters,
+/// responsive 16:9 orchard cards, map preview, and promo entry.
 class AgroTourismScreen extends ConsumerStatefulWidget {
   const AgroTourismScreen({super.key});
 
@@ -50,299 +53,378 @@ class _AgroTourismScreenState extends ConsumerState<AgroTourismScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
-          children: [
-            // Search Input with clear action
-            TextField(
-              controller: _searchCtrl,
-              onChanged: (v) =>
-                  ref.read(agroTourismProvider.notifier).setSearchQuery(v),
-              decoration: InputDecoration(
-                hintText: 'Cari kebun, aktivitas, atau kota...',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: state.searchQuery.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Hapus pencarian',
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          ref
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        centerTitle: false,
+        title: const Text('Jelajah Agrowisata'),
+        actions: [
+          LikaIconButton(
+            icon: LucideIcons.ticketPercent,
+            tooltip: 'Paket Promo',
+            onPressed: () => context.push(RoutePaths.agroPromo),
+          ),
+          const SizedBox(width: 4),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: LikaIconButton(
+              icon: LucideIcons.map,
+              tooltip: 'Peta Agrowisata',
+              onPressed: () => context.push(RoutePaths.agroMap),
+            ),
+          ),
+        ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
+      ),
+      body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        children: [
+          ResponsiveContent(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Search Field
+                TextField(
+                  controller: _searchCtrl,
+                  onChanged: (v) =>
+                      ref.read(agroTourismProvider.notifier).setSearchQuery(v),
+                  decoration: InputDecoration(
+                    hintText: 'Cari kebun, aktivitas, atau kota...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: state.searchQuery.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Hapus pencarian',
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              ref
+                                  .read(agroTourismProvider.notifier)
+                                  .setSearchQuery('');
+                            },
+                          ),
+                    fillColor: AppColors.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: AppRadii.pillRadius,
+                      borderSide:
+                          const BorderSide(color: AppColors.borderSubtle),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: AppRadii.pillRadius,
+                      borderSide:
+                          const BorderSide(color: AppColors.borderSubtle),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Category Chips
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: _categories.map((cat) {
+                      final selected = state.selectedCategory == cat;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(cat),
+                          selected: selected,
+                          showCheckmark: false,
+                          selectedColor: AppColors.primary,
+                          backgroundColor: AppColors.surface,
+                          labelStyle: AppTypography.label.copyWith(
+                            color:
+                                selected ? Colors.white : AppColors.inkPrimary,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.pillRadius,
+                            side: BorderSide(
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.borderSubtle,
+                            ),
+                          ),
+                          onSelected: (_) => ref
                               .read(agroTourismProvider.notifier)
-                              .setSearchQuery('');
-                        },
+                              .setCategory(cat),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // Compact Map Banner
+                LikaCard(
+                  padding: EdgeInsets.zero,
+                  onTap: () => context.push(RoutePaths.agroMap),
+                  child: SizedBox(
+                    height: 98,
+                    child: ClipRRect(
+                      borderRadius: AppRadii.cardRadius,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset(AppAssets.agroMapPreview,
+                              fit: BoxFit.cover),
+                          Container(
+                            color: Colors.black.withValues(alpha: 0.2),
+                          ),
+                          Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: AppRadii.pillRadius,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    LucideIcons.map,
+                                    size: 16,
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Lihat Sekitar Kamu',
+                                    style: AppTypography.label,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                fillColor: AppColors.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  borderSide: const BorderSide(color: AppColors.borderSubtle),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  borderSide: const BorderSide(color: AppColors.borderSubtle),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Category Filter Chips
-            SizedBox(
-              height: 40,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _categories.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final cat = _categories[index];
-                  final selected = state.selectedCategory == cat;
-                  return ChoiceChip(
-                    label: Text(cat),
-                    selected: selected,
-                    showCheckmark: false,
-                    selectedColor: AppColors.primary,
-                    backgroundColor: const Color(0xFFE9ECEA),
-                    labelStyle: AppTypography.label.copyWith(
-                      color: selected ? Colors.white : AppColors.inkPrimary,
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      side: BorderSide.none,
-                    ),
-                    onSelected: (_) => ref
-                        .read(agroTourismProvider.notifier)
-                        .setCategory(cat),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 16),
+                  ),
+                ),
+                const SizedBox(height: 14),
 
-            // Map Preview Banner ("Lihat Sekitar Kamu")
-            GestureDetector(
-              onTap: () => context.push(RoutePaths.agroMap),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: SizedBox(
-                  height: 112,
-                  child: Stack(
-                    fit: StackFit.expand,
+                // Promo Card
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF1B5E20), Color(0xFF2E7D32)],
+                    ),
+                    borderRadius: AppRadii.cardRadius,
+                  ),
+                  child: Row(
                     children: [
-                      Image.asset(AppAssets.agroMapPreview, fit: BoxFit.cover),
-                      Container(
-                        color: Colors.black.withValues(alpha: 0.14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Paket Wisata Keluarga – Hemat 30%',
+                              style: AppTypography.headingMd.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Klaim voucher lokal untuk kunjungan akhir pekan.',
+                              style: AppTypography.bodySm.copyWith(
+                                color: Colors.white.withValues(alpha: 0.9),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            LikaButton(
+                              label: 'KLAIM PROMO',
+                              variant: LikaButtonVariant.cream,
+                              size: LikaButtonSize.compact,
+                              isFullWidth: false,
+                              isPill: true,
+                              onPressed: () =>
+                                  context.push(RoutePaths.agroPromo),
+                            ),
+                          ],
+                        ),
                       ),
-                      Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(999),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.12),
-                                blurRadius: 10,
+                      const SizedBox(width: 10),
+                      Icon(
+                        LucideIcons.ticketPercent,
+                        size: 48,
+                        color: Colors.white.withValues(alpha: 0.28),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Section Header
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Wisata Terpopuler',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.headingMd,
+                      ),
+                    ),
+                    LikaButton(
+                      label: 'Lihat Semua',
+                      variant: LikaButtonVariant.text,
+                      size: LikaButtonSize.compact,
+                      isFullWidth: false,
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        ref
+                            .read(agroTourismProvider.notifier)
+                            .setCategory('Semua');
+                        ref
+                            .read(agroTourismProvider.notifier)
+                            .setSearchQuery('');
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                if (items.isEmpty)
+                  AppEmptyState(
+                    icon: LucideIcons.trees,
+                    title: 'Kebun Tidak Ditemukan',
+                    subtitle:
+                        'Coba ubah kata kunci pencarian atau pilih kategori Semua.',
+                    action: LikaButton(
+                      label: 'Reset Filter',
+                      isFullWidth: false,
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        ref
+                            .read(agroTourismProvider.notifier)
+                            .setCategory('Semua');
+                        ref
+                            .read(agroTourismProvider.notifier)
+                            .setSearchQuery('');
+                      },
+                    ),
+                  )
+                else
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isTablet =
+                          AppBreakpoints.isTablet(constraints.maxWidth);
+                      if (!isTablet) {
+                        return Column(
+                          children: items
+                              .map(
+                                (dest) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 14),
+                                  child: _DestinationCard(
+                                    destination: dest,
+                                    isFav: state.favoriteIds.contains(dest.id),
+                                    onFavToggle: () => ref
+                                        .read(agroTourismProvider.notifier)
+                                        .toggleFavorite(dest.id),
+                                    onTap: () => context.push(
+                                      RoutePaths.agroDetailPath(dest.id),
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        );
+                      }
+                      final cardW = (constraints.maxWidth - 14) / 2;
+                      return Wrap(
+                        spacing: 14,
+                        runSpacing: 14,
+                        children: items
+                            .map(
+                              (dest) => SizedBox(
+                                width: cardW,
+                                child: _DestinationCard(
+                                  destination: dest,
+                                  isFav: state.favoriteIds.contains(dest.id),
+                                  onFavToggle: () => ref
+                                      .read(agroTourismProvider.notifier)
+                                      .toggleFavorite(dest.id),
+                                  onTap: () => context.push(
+                                    RoutePaths.agroDetailPath(dest.id),
+                                  ),
+                                ),
                               ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                LucideIcons.map,
-                                size: 17,
+                            )
+                            .toList(),
+                      );
+                    },
+                  ),
+                const SizedBox(height: 6),
+
+                // Digro Tips Card
+                LikaCard(
+                  color: AppColors.surfaceMuted,
+                  padding: const EdgeInsets.all(14),
+                  onTap: () => context.push(RoutePaths.agroAi),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const LikaAssetImage(
+                        asset: AppAssets.agroAiAvatar,
+                        width: 52,
+                        height: 52,
+                        borderRadius: 14,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'TIPS DARI DIGRO • KETUK UNTUK CHAT',
+                              style: AppTypography.caption.copyWith(
                                 color: AppColors.primary,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Lihat Sekitar Kamu',
-                                style: AppTypography.label,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '"Disarankan berkunjung ke kebun apel sebelum jam 10 pagi agar buah tetap segar dan udara sejuk."',
+                              style: AppTypography.bodySm.copyWith(
+                                color: AppColors.inkPrimary,
                               ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(height: 8),
+                            const Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                StatusBadge(
+                                  label: '#ProTips',
+                                  backgroundColor: Colors.white,
+                                  textColor: AppColors.primary,
+                                ),
+                                StatusBadge(
+                                  label: '#MorningFarm',
+                                  backgroundColor: Colors.white,
+                                  textColor: AppColors.primary,
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Family Promo Card
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: AppColors.bannerGradient,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Paket Wisata Keluarga – Hemat 30%',
-                          style: AppTypography.headingMd.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Nikmati akhir pekan seru di kebun pilihan dengan harga spesial.',
-                          style: AppTypography.bodySm.copyWith(
-                            color: Colors.white.withValues(alpha: 0.92),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        LikaButton(
-                          label: 'KLAIM PROMO',
-                          variant: LikaButtonVariant.cream,
-                          size: LikaButtonSize.compact,
-                          isFullWidth: false,
-                          isPill: true,
-                          onPressed: () => context.push(RoutePaths.agroPromo),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Icon(
-                    LucideIcons.ticketPercent,
-                    size: 56,
-                    color: Colors.white.withValues(alpha: 0.25),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
-
-            // Section Header
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Wisata Terpopuler',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.headingMd,
-                  ),
-                ),
-                LikaButton(
-                  label: 'Lihat Semua',
-                  variant: LikaButtonVariant.text,
-                  size: LikaButtonSize.compact,
-                  isFullWidth: false,
-                  onPressed: () {
-                    _searchCtrl.clear();
-                    ref.read(agroTourismProvider.notifier).setCategory('Semua');
-                    ref.read(agroTourismProvider.notifier).setSearchQuery('');
-                  },
-                ),
               ],
             ),
-            const SizedBox(height: 8),
-
-            if (items.isEmpty)
-              AppEmptyState(
-                icon: LucideIcons.trees,
-                title: 'Kebun Tidak Ditemukan',
-                subtitle:
-                    'Coba ubah kata kunci pencarian atau pilih kategori Semua.',
-                action: LikaButton(
-                  label: 'Reset Filter',
-                  isFullWidth: false,
-                  onPressed: () {
-                    _searchCtrl.clear();
-                    ref.read(agroTourismProvider.notifier).setCategory('Semua');
-                    ref.read(agroTourismProvider.notifier).setSearchQuery('');
-                  },
-                ),
-              )
-            else
-              ...items.map(
-                (dest) => Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: _DestinationCard(
-                    destination: dest,
-                    isFav: state.favoriteIds.contains(dest.id),
-                    onFavToggle: () => ref
-                        .read(agroTourismProvider.notifier)
-                        .toggleFavorite(dest.id),
-                    onTap: () =>
-                        context.push(RoutePaths.agroDetailPath(dest.id)),
-                  ),
-                ),
-              ),
-
-            // Digro Tips Card
-            LikaCard(
-              color: const Color(0xFFEFF3F0),
-              padding: const EdgeInsets.all(16),
-              onTap: () => context.push(RoutePaths.agroAi),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.asset(
-                      AppAssets.agroAiAvatar,
-                      width: 56,
-                      height: 56,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'TIPS DARI DIGRO • KETUK UNTUK CHAT',
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '"Halo Sahabat LIKA! Disarankan berkunjung ke kebun apel sebelum jam 10 pagi ya, supaya buahnya tetap segar dan udara masih sejuk. Jangan lupa bawa topi!"',
-                          style: AppTypography.bodySm.copyWith(
-                            color: AppColors.inkPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        const Wrap(
-                          spacing: 8,
-                          children: [
-                            StatusBadge(
-                              label: '#ProTips',
-                              backgroundColor: Colors.white,
-                              textColor: AppColors.primary,
-                            ),
-                            StatusBadge(
-                              label: '#MorningFarm',
-                              backgroundColor: Colors.white,
-                              textColor: AppColors.primary,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -375,11 +457,13 @@ class _DestinationCard extends StatelessWidget {
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(AppRadii.lg),
                 ),
-                child: Image.asset(
-                  destination.imageAsset,
-                  height: 175,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Image.asset(
+                    destination.imageAsset,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
               Positioned(
@@ -426,7 +510,12 @@ class _DestinationCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(destination.name, style: AppTypography.headingSm),
+                          Text(
+                            destination.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.headingSm,
+                          ),
                           const SizedBox(height: 4),
                           Row(
                             children: [
@@ -511,7 +600,7 @@ class _DestinationCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 LikaButton(
                   label: 'Pesan Sekarang',
                   isPill: true,
@@ -527,7 +616,7 @@ class _DestinationCard extends StatelessWidget {
   }
 }
 
-/// Interactive OfflineAwareMap matching Figma node 4:1569 ("gmaps umkm apel").
+/// Interactive OfflineAwareMap for Batu agro destinations.
 class AgroMapScreen extends ConsumerStatefulWidget {
   const AgroMapScreen({super.key});
 
@@ -587,46 +676,58 @@ class _AgroMapScreenState extends ConsumerState<AgroMapScreen> {
           Positioned(
             left: 16,
             right: 16,
-            bottom: 24,
-            child: LikaCard(
-              padding: const EdgeInsets.all(14),
-              onTap: () =>
-                  context.push(RoutePaths.agroDetailPath(selected.id)),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.asset(
-                      selected.imageAsset,
-                      width: 78,
-                      height: 78,
-                      fit: BoxFit.cover,
-                    ),
+            bottom: 20,
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppBreakpoints.maxContentWidth,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  child: LikaCard(
+                    padding: const EdgeInsets.all(14),
+                    onTap: () =>
+                        context.push(RoutePaths.agroDetailPath(selected.id)),
+                    child: Row(
                       children: [
-                        Text(selected.name, style: AppTypography.headingSm),
-                        const SizedBox(height: 4),
-                        Text(
-                          selected.distanceLabel,
-                          style: AppTypography.caption,
+                        LikaAssetImage(
+                          asset: selected.imageAsset,
+                          width: 72,
+                          height: 72,
+                          borderRadius: 14,
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          CurrencyFormatter.formatRp(selected.price),
-                          style: AppTypography.label.copyWith(
-                            color: AppColors.primary,
-                            fontSize: 14,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                selected.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.headingSm,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                selected.distanceLabel,
+                                style: AppTypography.caption,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                CurrencyFormatter.formatRp(selected.price),
+                                style: AppTypography.label.copyWith(
+                                  color: AppColors.primary,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                        const Icon(Icons.chevron_right_rounded),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded),
-                ],
+                ),
               ),
             ),
           ),
@@ -636,7 +737,7 @@ class _AgroMapScreenState extends ConsumerState<AgroMapScreen> {
   }
 }
 
-/// Claimable promo vouchers screen matching Figma node 4:1681 ("Paket promo").
+/// Claimable promo vouchers screen.
 class PromoPackagesScreen extends ConsumerWidget {
   const PromoPackagesScreen({super.key});
 
@@ -646,61 +747,68 @@ class PromoPackagesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Paket Promo & Voucher')),
       body: ListView.separated(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         itemCount: promos.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 14),
+        separatorBuilder: (context, index) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           final promo = promos[index];
-          return LikaCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    StatusBadge(
-                      label: 'HEMAT ${promo.discountPercent}%',
-                      backgroundColor: AppColors.tileGreenBg,
-                      textColor: AppColors.primary,
-                    ),
-                    const Spacer(),
-                    Text(
-                      'Kode: ${promo.code}',
-                      style: AppTypography.label.copyWith(
-                        color: AppColors.inkSecondary,
+          return ResponsiveContent(
+            child: LikaCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      StatusBadge(
+                        label: 'HEMAT ${promo.discountPercent}%',
+                        backgroundColor: AppColors.tileGreenBg,
+                        textColor: AppColors.primary,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(promo.title, style: AppTypography.headingSm),
-                const SizedBox(height: 4),
-                Text(promo.subtitle, style: AppTypography.bodySm),
-                const SizedBox(height: 14),
-                LikaButton(
-                  label: promo.claimed ? 'Voucher Sudah Diklaim' : 'Klaim Voucher',
-                  variant: promo.claimed
-                      ? LikaButtonVariant.success
-                      : LikaButtonVariant.primaryGradient,
-                  size: LikaButtonSize.compact,
-                  onPressed: promo.claimed
-                      ? null
-                      : () async {
-                          final ok = await ref
-                              .read(agroTourismProvider.notifier)
-                              .claimPromo(promo.id);
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                ok
-                                    ? 'Voucher ${promo.code} berhasil diklaim & tersimpan!'
-                                    : 'Voucher ${promo.code} sudah pernah diklaim.',
+                      Text(
+                        'Kode: ${promo.code}',
+                        style: AppTypography.label.copyWith(
+                          color: AppColors.inkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(promo.title, style: AppTypography.headingSm),
+                  const SizedBox(height: 4),
+                  Text(promo.subtitle, style: AppTypography.bodySm),
+                  const SizedBox(height: 14),
+                  LikaButton(
+                    label: promo.claimed
+                        ? 'Voucher Sudah Diklaim'
+                        : 'Klaim Voucher',
+                    variant: promo.claimed
+                        ? LikaButtonVariant.success
+                        : LikaButtonVariant.primarySolid,
+                    size: LikaButtonSize.compact,
+                    onPressed: promo.claimed
+                        ? null
+                        : () async {
+                            final ok = await ref
+                                .read(agroTourismProvider.notifier)
+                                .claimPromo(promo.id);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  ok
+                                      ? 'Voucher ${promo.code} berhasil diklaim & tersimpan!'
+                                      : 'Voucher ${promo.code} sudah pernah diklaim.',
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                ),
-              ],
+                            );
+                          },
+                  ),
+                ],
+              ),
             ),
           );
         },

@@ -37,7 +37,10 @@ abstract final class RoutePaths {
   static const String orderTracking = '/pesanan/lacak/:resi';
   static String orderTrackingPath(String resi) => '/pesanan/lacak/$resi';
 
-  // Standalone Feature Routes
+  // Standalone Feature Routes (Push navigation from Homepage quick tiles)
+  static const String agroTourismPage = '/feature/agro-tourism';
+  static const String pasarPage = '/feature/pasar';
+  static const String umkmPage = '/feature/umkm';
   static const String games = '/games';
   static const String gamesArena = '/games/arena';
   static const String gamesCatch = '/games/catch';

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/images/logo_lika.png" alt="LIKA Logo" width="210" />
+<img src="assets/images/logo_lika.png" alt="LIKA Logo" width="180" />
 
 <h3>Layanan Interaktif Kusuma Agro — Platform Agrowisata, Pasar Rakyat & UMKM Kota Batu</h3>
 
@@ -25,7 +25,7 @@
 ## Tentang LIKA Mobile
 
 **LIKA Mobile** adalah aplikasi mobile cross-platform (**Android & iOS**) berbasis **Flutter** untuk ekosistem agrowisata dan pemberdayaan UMKM apel di **Desa Bumiaji, Kota Batu & Malang**.  
-Seluruh tampilan dan pengalaman pengguna diimplementasikan langsung dari desain **Figma LIKA** dengan sistem visual hijau agro segar (`#1B5E20` Primary, `#16A34A` Accent CTA, `#F8FAF8` Canvas, tipografi **Plus Jakarta Sans** & **Poppins**), arsitektur *feature-first* berbasis **Riverpod**, navigasi **GoRouter** 5-tab, serta peta interaktif **OpenStreetMap**.
+Aplikasi ini dirancang dengan pendekatan **mobile-first** (adaptif dari layar kompak `320dp` hingga tablet `768dp+`), bekerja **100% offline-first** melalui persistensi lokal `SharedPreferences`, font lokal (`Plus Jakarta Sans` & `Poppins`), identitas brand vektor SVG khusus LIKA beserta Android Adaptive Icon & Android 12 Native Splash, arsitektur *feature-first* berbasis **Riverpod**, navigasi 5-tab **GoRouter**, serta peta `OfflineAwareMap`.
 
 ---
 
@@ -36,19 +36,19 @@ Seluruh tampilan dan pengalaman pengguna diimplementasikan langsung dari desain 
     <td width="50%" valign="top">
       <h3>Eksplorasi, Wisata & Pasar</h3>
       <ul>
-        <li><b>Onboarding & Autentikasi</b>: Splash screen, 5 langkah onboarding interaktif, Welcome (<i>Sign Up / Sign In</i>), Login (<i>Masuk Cepat Akun Demo</i>), Register, serta alur <i>Forgot Password → Verify Email → Create Password</i>.</li>
-        <li><b>Beranda</b>: Pencarian cepat, carousel promo panen raya, 6 <i>Quick Access Tiles</i>, kartu ringkasan <b>PESANAN AKTIF</b> dengan tombol <code>LACAK</code>, dan galeri cerita <b>Momen Wisata</b>.</li>
-        <li><b>Agro Tourism (Jelajah)</b>: Katalog kebun apel & sayur organik, filter kategori, peta sebaran kebun <b>OpenStreetMap</b>, klaim voucher promo, detail paket (<i>Tentang Paket, Fasilitas, Ulasan, Diskusi</i>), hingga pilih metode pembayaran & e-tiket.</li>
-        <li><b>Pasar Rakyat (Pasar)</b>: Katalog komoditas unggulan (<i>Apel Batu, Sayur Segar, Stroberi Batu, Jeruk Madu</i>), detail produk dengan kalkulator kuantitas, keranjang belanja, dan checkout.</li>
+        <li><b>Onboarding & Autentikasi</b>: Splash screen berlogo SVG, 5 langkah onboarding responsif, Welcome, Login (<i>Masuk Cepat Akun Demo</i>), Register, serta simulasi lokal <i>Forgot Password → Verify Email → Create Password</i>.</li>
+        <li><b>Beranda</b>: AppBar berlogo LIKA, pencarian lokal lintas modul, promo carousel proporsional, quick tiles adaptif, ringkasan <b>PESANAN AKTIF</b>, rekomendasi kebun, shortcut <b>Digro AI</b>, dan galeri <b>Momen Wisata</b>.</li>
+        <li><b>Agro Tourism (Jelajah)</b>: Katalog kebun apel & sayur organik, peta kebun <b>OfflineAwareMap</b>, klaim voucher promo, detail paket <i>SliverAppBar</i> (<i>Tentang, Fasilitas, Ulasan, Diskusi</i>), hingga booking e-tiket simulasi.</li>
+        <li><b>Pasar Rakyat (Pasar)</b>: Katalog komoditas petani dengan aksi tambah cepat ke keranjang, detail produk, keranjang belanja, dan checkout lokal.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
       <h3>Pesanan, UMKM, Games & Sosial</h3>
       <ul>
-        <li><b>Pesanan & Lacak Pengiriman</b>: Daftar pesanan Pasar Rakyat & Agro Tourism, lengkap dengan layar <b>Lacak Pesanan</b> berpeta rute kurir, kode resi, estimasi tiba, dan konfirmasi penerimaan.</li>
-        <li><b>UMKM Kita (Bisnis)</b>: <i>Umkm Dashboard</i> dengan akses cepat <b>Pesanan Baru</b>, <b>Lacak Pesanan</b>, indikator progres pengiriman aktif, serta manajemen akun mitra.</li>
-        <li><b>Games Petualangan (Apelmon)</b>: Progres level & XP (<code>LVL 12 • 450 XP</code>), peta arena OpenStreetMap, mini-game tangkap <b>Apelmon</b>, dan <b>Keranjang Games</b> untuk penukaran voucher wisata.</li>
-        <li><b>Donasi & Agro AI (Digro)</b>: Kampanye <b>Donasi Petani Apel</b> dengan pilihan nominal cepat/kustom & progres donasi langsung, serta asisten chat pintar <b>Digro (Agro AI)</b>.</li>
+        <li><b>Pesanan & Lacak Pengiriman</b>: Daftar pesanan dengan filter status, halaman <b>Lacak Pesanan</b> berpeta rute simulasi + <b>timeline vertikal mobile</b>, salin kode resi, dan konfirmasi penerimaan.</li>
+        <li><b>UMKM Kita (Bisnis)</b>: Dashboard mitra mobile-first dengan profil, strip KPI horizontal, akses cepat <b>Pesanan Baru</b> & <b>Lacak Pesanan</b>, ubah alamat/profil lokal, dan logout aman.</li>
+        <li><b>Games Petualangan (Apelmon)</b>: Progres level & XP, peta arena kebun, mini-game tangkap <b>Apelmon</b>, serta penukaran XP menjadi voucher di <b>Keranjang Games</b>.</li>
+        <li><b>Donasi & Agro AI (Digro)</b>: Kampanye <b>Donasi Petani Apel</b> dengan pilihan nominal fleksibel & riwayat lokal, serta asisten chat offline <b>Digro AI</b>.</li>
       </ul>
     </td>
   </tr>
@@ -60,12 +60,12 @@ Seluruh tampilan dan pengalaman pengguna diimplementasikan langsung dari desain 
 
 ```mermaid
 flowchart LR
-    A["Splash & Onboarding\n(5 Slide LIKA)"] --> B["Welcome / Login\n(Akun Demo atau Daftar)"]
-    B --> C["5-Tab Main Shell\nBeranda • Jelajah • Pasar • Pesanan • Bisnis"]
+    A["Splash & Onboarding\n(5 Slide LIKA)"] --> B["Welcome / Login / Register\n(Akun Demo atau Daftar)"]
+    B --> C["5-Tab Docked Shell\nBeranda • Jelajah • Pasar • Pesanan • Bisnis"]
     C --> D["Agro Tourism\nPilih Kebun & Bayar E-Tiket"]
     C --> E["Pasar Rakyat\nKeranjang & Checkout"]
     C --> F["Game & Donasi\nTangkap Apelmon / Donasi Petani"]
-    D --> G["Pesanan & Lacak\nPeta Rute & Konfirmasi Terima"]
+    D --> G["Pesanan & Lacak\nPeta & Timeline Vertikal"]
     E --> G
 ```
 
@@ -76,37 +76,41 @@ flowchart LR
 | Lapisan | Teknologi |
 | :--- | :--- |
 | **Framework & Bahasa** | Flutter `3.50.0` • Dart `^3.14.0` |
-| **UI & Komponen** | `material_ui` (`^1.1.0`) • `google_fonts` (`^9.0.0`) • `lucide_icons_flutter` (`^4.0.3`) • `flutter_svg` (`^2.4.0`) |
-| **State Management** | `flutter_riverpod` (`^3.5.0`) |
-| **Navigasi** | `go_router` (`^18.1.4`) dengan `StatefulShellRoute.indexedStack` 5-tab |
-| **Penyimpanan Lokal** | `shared_preferences` (`^2.5.6`) untuk sesi, favorit, XP game & progres donasi |
+| **UI & Komponen** | `material_ui` (`^1.1.0`) • `google_fonts` (`^9.0.0`, offline bundled) • `lucide_icons_flutter` (`^4.0.3`) • `flutter_svg` (`^2.4.0`) |
+| **State Management** | `flutter_riverpod` (`^3.5.0`) — 7 `NotifierProvider` |
+| **Navigasi** | `go_router` (`^18.1.4`) — `StatefulShellRoute.indexedStack` 5-tab & `CustomTransitionPage` |
+| **Penyimpanan Lokal** | `shared_preferences` (`^2.5.6`) untuk sesi, favorit, keranjang, pesanan, XP game & donasi |
 | **Peta & Format Lokal** | `flutter_map` (`^8.3.2`) • `latlong2` (`^0.10.1`) • `intl` (`^0.20.3`) |
 
 <details>
-<summary><b>Struktur Direktori <code>lib/</code></b></summary>
+<summary><b>Struktur Direktori <code>lib/</code> &amp; <code>assets/</code></b></summary>
 
 ```text
+assets/
+├── branding/                    # SVG Master, Horizontal, Symbol, Splash LIKA
+├── fonts/                       # Plus Jakarta Sans & Poppins offline (.ttf)
+└── images/                      # Aset foto produk, kebun, momen & avatar teraudit
 lib/
 ├── app/
-│   ├── app.dart                 # MaterialApp.router + AppTheme.light
-│   ├── router/                  # app_router.dart, main_shell.dart, route_names.dart
-│   └── theme/                   # app_colors, app_spacing, app_typography, app_theme
+│   ├── app.dart                 # Root MaterialApp.router + AppTheme.light
+│   ├── router/                  # app_router.dart, main_shell.dart (Docked), route_names.dart
+│   └── theme/                   # app_colors, app_spacing (+ AppBreakpoints), app_motion, app_typography, app_theme
 ├── core/
 │   ├── constants/app_assets.dart
 │   ├── storage/prefs_storage.dart
 │   ├── utils/                   # currency_formatter.dart, validators.dart
-│   └── widgets/                 # LikaButton, LikaCard, LikaTextField, StatusBadge, AppEmptyState
+│   └── widgets/                 # LikaLogo, AppBottomSheet, AppDialog, LikaButton, LikaCard, OfflineAwareMap, ResponsiveContent, Skeletons
 ├── features/
-│   ├── agro_ai/                 # Asisten chat Digro (Agro AI)
-│   ├── agro_tourism/            # Katalog kebun, peta OSM, promo, detail paket, pembayaran
+│   ├── agro_ai/                 # Asisten chat offline Digro AI
+│   ├── agro_tourism/            # Katalog kebun, peta OSM/offline, promo, Sliver detail, pembayaran
 │   ├── authentication/          # Login, Register, Forgot/Verify/Reset Password
 │   ├── donation/                # Donasi Petani Apel Batu
 │   ├── games/                   # Games Hub, Maps Game Arena, Tangkap Apelmon, Keranjang Games
-│   ├── home/                    # Beranda (Banner, Quick Tiles, Pesanan Aktif, Momen Wisata)
-│   ├── market/                  # Pasar Rakyat, Detail Produk, Keranjang & Checkout
+│   ├── home/                    # Beranda (AppBar, Search, Banner, Grid, Rekomendasi Kebun, Momen Wisata)
+│   ├── market/                  # Pasar Rakyat, Sliver Detail Produk, Keranjang & Checkout
 │   ├── onboarding/              # Splash, 5-Step Onboarding, Welcome
-│   ├── orders/                  # Daftar Pesanan & Lacak Pesanan
-│   └── umkm/                    # UMKM Kita Dashboard
+│   ├── orders/                  # Daftar Pesanan & Lacak Pesanan (Timeline Vertikal Mobile)
+│   └── umkm/                    # UMKM Kita Dashboard & Pengaturan Akun
 └── main.dart
 ```
 
@@ -132,7 +136,6 @@ flutter run
 ```powershell
 flutter analyze
 flutter test
-flutter build apk --debug
 flutter build apk --release
 ```
 
@@ -141,15 +144,17 @@ flutter build apk --release
 ## Hasil Verifikasi QA Terakhir
 
 - **`flutter analyze`**: `No issues found!` (`0` error & `0` warning)
-- **`flutter test`**: `11 / 11 passed` ([widget_test.dart](test/widget_test.dart) & [features_test.dart](test/features_test.dart))
-- **`flutter build apk --debug`**: Berhasil (`build/app/outputs/flutter-apk/app-debug.apk`)
-- **Offline-First Verified**: Font lokal (`assets/fonts/`), aset gambar (`assets/images/`), `OfflineAwareMap`, dan seluruh persistensi `SharedPreferences` berjalan tanpa koneksi internet.
+- **`flutter test`**: `14 / 14 passed` ([widget_test.dart](test/widget_test.dart) & [features_test.dart](test/features_test.dart)), termasuk sweep responsif tanpa overflow pada viewport **`320x568`**, **`360x800`**, **`390x844`**, **`412x915`**, dan **`768x1024`**
+- **`flutter build apk --release`**: Berhasil — `build/app/outputs/flutter-apk/app-release.apk` (`68.3 MB`)
+- **Offline-First Verified**: Font lokal (`assets/fonts/`), aset SVG/gambar (`assets/branding/`, `assets/images/`), `OfflineAwareMap`, dan seluruh persistensi `SharedPreferences` berjalan tanpa koneksi internet.
 
 ---
 
 ## Dokumentasi
 
-- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) — Ringkasan arsitektur lengkap, pemetaan layar Figma, daftar fitur, dan panduan build.
+- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) — Ringkasan arsitektur lengkap, daftar layar, state Riverpod, dan panduan build.
+- [docs/LIKA_MOBILE_REDESIGN_AUDIT.md](docs/LIKA_MOBILE_REDESIGN_AUDIT.md) — Audit komparatif awal dan inventaris masalah layout/aset.
+- [docs/LIKA_MOBILE_REDESIGN_REPORT.md](docs/LIKA_MOBILE_REDESIGN_REPORT.md) — Laporan lengkap hasil redesign mobile-first, branding, dan QA rilis.
 
 <div align="center">
   <br />

@@ -3,16 +3,23 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_motion.dart';
+import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_bottom_sheet.dart';
+import '../../../../core/widgets/app_dialog.dart';
 import '../../../../core/widgets/lika_button.dart';
 import '../../../../core/widgets/lika_card.dart';
+import '../../../../core/widgets/lika_image.dart';
+import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../authentication/presentation/providers/auth_session_provider.dart';
 import '../providers/donation_provider.dart';
 
-/// Donation screen matching Figma node 4:2354 ("Donasi Petani Apel") with strict validation & offline history.
+/// Mobile-first Donation screen replacing rigid 2.9 aspect-ratio grid with Wrap pills,
+/// AppBottomSheet payment picker, and AppDialog confirmations.
 class DonationScreen extends ConsumerStatefulWidget {
   const DonationScreen({super.key});
 
@@ -22,7 +29,7 @@ class DonationScreen extends ConsumerStatefulWidget {
 
 class _DonationScreenState extends ConsumerState<DonationScreen> {
   final _customCtrl = TextEditingController();
-  static const List<int> _nominals = [10000, 25000, 50000, 100000];
+  static const List<int> _nominals = [10000, 25000, 50000, 100000, 250000];
   static const List<({String name, String desc, IconData icon})> _methods = [
     (name: 'E-wallet', desc: 'GoPay / OVO / DANA', icon: LucideIcons.wallet),
     (name: 'QRIS', desc: 'Scan QR Nasional', icon: Icons.qr_code_2_rounded),
@@ -36,23 +43,14 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
   }
 
   void _openAllMethodsSheet(String currentMethod) {
-    showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Pilih Metode Simulasi Donasi',
-              style: AppTypography.headingMd,
-            ),
-            const SizedBox(height: 12),
-            ..._methods.map(
+    AppBottomSheet.show<void>(
+      context,
+      title: 'Pilih Metode Simulasi Donasi',
+      subtitle: 'Semua transaksi dicatat secara offline di perangkat',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _methods
+            .map(
               (m) => Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: LikaCard(
@@ -88,9 +86,8 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
+            )
+            .toList(),
       ),
     );
   }
@@ -115,26 +112,15 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
       amount = parsed;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Konfirmasi Donasi Simulasi'),
-        content: Text(
+    final confirmed = await AppDialog.confirm(
+      context,
+      title: 'Konfirmasi Donasi Simulasi',
+      message:
           'Salurkan donasi simulasi offline sebesar ${CurrencyFormatter.formatRp(amount)} via ${state.selectedMethod}${state.anonymous ? ' (Anonim)' : ''}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Lanjutkan'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Lanjutkan',
+      icon: LucideIcons.handHeart,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     final userName =
         ref.read(authSessionProvider).user?.name ?? 'Sobat Agro';
@@ -145,299 +131,307 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
 
     _customCtrl.clear();
     if (!mounted) return;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Terima Kasih Sobat Agro!'),
-        content: Text(
+    await AppDialog.info(
+      context,
+      title: 'Terima Kasih Sobat Agro!',
+      message:
           'Simulasi donasi offline sebesar ${CurrencyFormatter.formatRp(amount)} melalui ${state.selectedMethod} berhasil dicatat di perangkat.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Tutup'),
-          ),
-        ],
-      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(donationProvider);
+    final animDuration = AppMotion.durationOrZero(context, AppMotion.fast);
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: Column(
-          children: [
-            Text('Donasi Petani Apel', style: AppTypography.headingMd),
-            Text(
-              'Dukung petani apel di Batu, Malang',
-              style: AppTypography.caption,
-            ),
-          ],
+        backgroundColor: AppColors.surface,
+        title: const Text('Donasi Petani Apel'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.symmetric(vertical: 14),
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Image.asset(
-              AppAssets.donasiOrchard,
-              height: 175,
-              width: double.infinity,
-              fit: BoxFit.cover,
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          LikaCard(
+          ResponsiveContent(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const StatusBadge(
-                  label: 'SIMULASI DONASI OFFLINE',
-                  backgroundColor: AppColors.tileGreenBg,
-                  textColor: AppColors.primary,
+                const LikaAssetImage(
+                  asset: AppAssets.donasiOrchard,
+                  aspectRatio: 16 / 9,
+                  borderRadius: 20,
                 ),
-                const SizedBox(height: 10),
-                Text(state.title, style: AppTypography.headingMd),
-                const SizedBox(height: 8),
-                Text(state.description, style: AppTypography.bodySm),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Text(
-                      CurrencyFormatter.formatRp(state.raisedAmount),
-                      style: AppTypography.headingSm.copyWith(
-                        color: AppColors.accentBrown,
+                const SizedBox(height: 14),
+
+                LikaCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const StatusBadge(
+                        label: 'SIMULASI DONASI OFFLINE',
+                        backgroundColor: AppColors.tileGreenBg,
+                        textColor: AppColors.primary,
                       ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'Target: Rp 20jt',
-                      style: AppTypography.caption,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: state.progressRatio,
-                    minHeight: 8,
-                    backgroundColor: const Color(0xFFE7EAE8),
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppColors.primaryBright,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    '${state.percentCollected}% Terkumpul',
-                    style: AppTypography.caption.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          Text('Pilih Nominal Donasi', style: AppTypography.headingSm),
-          const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 2.9,
-            children: _nominals.map((amount) {
-              final selected =
-                  state.selectedNominal == amount && _customCtrl.text.isEmpty;
-              return InkWell(
-                onTap: () {
-                  _customCtrl.clear();
-                  ref.read(donationProvider.notifier).selectNominal(amount);
-                },
-                borderRadius: BorderRadius.circular(999),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  decoration: BoxDecoration(
-                    gradient: selected ? AppColors.bannerGradient : null,
-                    color: selected ? null : AppColors.surface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: selected
-                          ? Colors.transparent
-                          : AppColors.borderHairline,
-                    ),
-                  ),
-                  child: Center(
-                    child: Text(
-                      CurrencyFormatter.formatRpCompact(amount),
-                      style: AppTypography.headingSm.copyWith(
-                        fontSize: 15,
-                        color: selected ? Colors.white : AppColors.inkPrimary,
+                      const SizedBox(height: 10),
+                      Text(state.title, style: AppTypography.headingMd),
+                      const SizedBox(height: 8),
+                      Text(state.description, style: AppTypography.bodySm),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              CurrencyFormatter.formatRp(state.raisedAmount),
+                              style: AppTypography.headingSm.copyWith(
+                                color: AppColors.accentBrown,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            'Target: Rp 20jt',
+                            style: AppTypography.caption,
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 12),
-
-          TextField(
-            controller: _customCtrl,
-            keyboardType: TextInputType.number,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: 'Masukkan nominal lain (min. Rp 5.000)',
-              prefixText: 'Rp  ',
-              prefixStyle: AppTypography.label,
-              fillColor: const Color(0xFFEAECEB),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
-                borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 22),
-
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Metode Pembayaran',
-                  style: AppTypography.headingSm,
-                ),
-              ),
-              LikaButton(
-                label: 'Lihat Semua',
-                variant: LikaButtonVariant.text,
-                size: LikaButtonSize.compact,
-                isFullWidth: false,
-                onPressed: () => _openAllMethodsSheet(state.selectedMethod),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: _methods.map((m) {
-              final selected = state.selectedMethod == m.name;
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: LikaCard(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 14,
-                      horizontal: 8,
-                    ),
-                    borderColor: selected
-                        ? AppColors.primaryBright
-                        : AppColors.borderHairline,
-                    color: selected ? AppColors.tileGreenBg : AppColors.surface,
-                    onTap: () => ref
-                        .read(donationProvider.notifier)
-                        .selectMethod(m.name),
-                    child: Column(
-                      children: [
-                        Icon(m.icon, color: AppColors.primary, size: 22),
-                        const SizedBox(height: 6),
-                        Text(
-                          m.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: AppRadii.pillRadius,
+                        child: LinearProgressIndicator(
+                          value: state.progressRatio,
+                          minHeight: 8,
+                          backgroundColor: AppColors.surfaceMuted,
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            AppColors.primaryBright,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          '${state.percentCollected}% Terkumpul',
                           style: AppTypography.caption.copyWith(
-                            color: AppColors.inkPrimary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 14),
+                const SizedBox(height: 20),
 
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Tampilkan nama saya', style: AppTypography.bodyMd),
-            activeThumbColor: AppColors.accentOrange,
-            value: state.showName,
-            onChanged: (v) =>
-                ref.read(donationProvider.notifier).setShowName(v),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Donasi sebagai anonim', style: AppTypography.bodyMd),
-            activeThumbColor: AppColors.primaryBright,
-            value: state.anonymous,
-            onChanged: (v) =>
-                ref.read(donationProvider.notifier).setAnonymous(v),
-          ),
-          const SizedBox(height: 16),
-
-          LikaButton(
-            label: 'Donasi Sekarang (Simulasi)',
-            isPill: true,
-            onPressed: _submit,
-          ),
-
-          if (state.history.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            Text('Riwayat Donasi Simulasi', style: AppTypography.headingSm),
-            const SizedBox(height: 10),
-            ...state.history.take(5).map(
-                  (h) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: LikaCard(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            LucideIcons.heartHandshake,
-                            color: AppColors.primary,
-                            size: 20,
+                Text('Pilih Nominal Donasi', style: AppTypography.headingSm),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _nominals.map((amount) {
+                    final selected = state.selectedNominal == amount &&
+                        _customCtrl.text.isEmpty;
+                    return InkWell(
+                      onTap: () {
+                        _customCtrl.clear();
+                        ref.read(donationProvider.notifier).selectNominal(amount);
+                      },
+                      borderRadius: AppRadii.pillRadius,
+                      child: AnimatedContainer(
+                        duration: animDuration,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 11,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected ? AppColors.primary : AppColors.surface,
+                          borderRadius: AppRadii.pillRadius,
+                          border: Border.all(
+                            color: selected
+                                ? AppColors.primary
+                                : AppColors.borderSubtle,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                        ),
+                        child: Text(
+                          CurrencyFormatter.formatRpCompact(amount),
+                          style: AppTypography.label.copyWith(
+                            fontSize: 13.5,
+                            color:
+                                selected ? Colors.white : AppColors.inkPrimary,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+
+                TextField(
+                  controller: _customCtrl,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Masukkan nominal lain (min. Rp 5.000)',
+                    prefixText: 'Rp  ',
+                    prefixStyle: AppTypography.label,
+                    fillColor: AppColors.surface,
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Metode Pembayaran',
+                        style: AppTypography.headingSm,
+                      ),
+                    ),
+                    LikaButton(
+                      label: 'Lihat Semua',
+                      variant: LikaButtonVariant.text,
+                      size: LikaButtonSize.compact,
+                      isFullWidth: false,
+                      onPressed: () =>
+                          _openAllMethodsSheet(state.selectedMethod),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: _methods.map((m) {
+                    final selected = state.selectedMethod == m.name;
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: LikaCard(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 14,
+                            horizontal: 8,
+                          ),
+                          borderColor: selected
+                              ? AppColors.primaryBright
+                              : AppColors.borderHairline,
+                          color: selected
+                              ? AppColors.tileGreenBg
+                              : AppColors.surface,
+                          onTap: () => ref
+                              .read(donationProvider.notifier)
+                              .selectMethod(m.name),
+                          child: Column(
+                            children: [
+                              Icon(m.icon, color: AppColors.primary, size: 22),
+                              const SizedBox(height: 6),
+                              Text(
+                                m.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.caption.copyWith(
+                                  color: AppColors.inkPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+
+                LikaCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Tampilkan nama saya',
+                          style: AppTypography.bodyMd,
+                        ),
+                        activeThumbColor: AppColors.accentOrange,
+                        value: state.showName,
+                        onChanged: (v) =>
+                            ref.read(donationProvider.notifier).setShowName(v),
+                      ),
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Donasi sebagai anonim',
+                          style: AppTypography.bodyMd,
+                        ),
+                        activeThumbColor: AppColors.primaryBright,
+                        value: state.anonymous,
+                        onChanged: (v) =>
+                            ref.read(donationProvider.notifier).setAnonymous(v),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                SafeArea(
+                  top: false,
+                  child: LikaButton(
+                    label: 'Donasi Sekarang (Simulasi)',
+                    isPill: true,
+                    onPressed: _submit,
+                  ),
+                ),
+
+                if (state.history.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  Text('Riwayat Donasi Simulasi', style: AppTypography.headingSm),
+                  const SizedBox(height: 10),
+                  ...state.history.take(5).map(
+                        (h) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: LikaCard(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
                               children: [
-                                Text(h.donorLabel, style: AppTypography.label),
+                                const Icon(
+                                  LucideIcons.heartHandshake,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        h.donorLabel,
+                                        style: AppTypography.label,
+                                      ),
+                                      Text(
+                                        '${h.method} • ${h.timeLabel}',
+                                        style: AppTypography.caption,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                                 Text(
-                                  '${h.method} • ${h.timeLabel}',
-                                  style: AppTypography.caption,
+                                  CurrencyFormatter.formatRp(h.amount),
+                                  style: AppTypography.label.copyWith(
+                                    color: AppColors.primary,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          Text(
-                            CurrencyFormatter.formatRp(h.amount),
-                            style: AppTypography.label.copyWith(
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-          ],
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );

@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 import 'app_spacing.dart';
@@ -27,11 +27,16 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: AppColors.canvas,
       textTheme: AppTypography.textTheme,
       dividerColor: AppColors.borderSubtle,
+      dividerTheme: const DividerThemeData(
+        color: AppColors.borderSubtle,
+        thickness: 1,
+        space: 1,
+      ),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.canvas,
+        backgroundColor: AppColors.surface,
         foregroundColor: AppColors.inkPrimary,
         elevation: 0,
-        scrolledUnderElevation: 0,
+        scrolledUnderElevation: 0.5,
         centerTitle: true,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: AppTypography.headingMd,
@@ -50,6 +55,23 @@ abstract final class AppTheme {
           borderRadius: AppRadii.cardRadius,
           side: const BorderSide(color: AppColors.borderHairline, width: 1),
         ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.sheetRadius),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.surface,
+        selectedColor: AppColors.primary,
+        side: const BorderSide(color: AppColors.borderSubtle),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.pillRadius),
+        labelStyle: AppTypography.label,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

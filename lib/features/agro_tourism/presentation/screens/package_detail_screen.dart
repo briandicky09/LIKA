@@ -5,17 +5,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_motion.dart';
+import '../../../../app/theme/app_spacing.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/lika_button.dart';
 import '../../../../core/widgets/lika_card.dart';
+import '../../../../core/widgets/lika_image.dart';
+import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../authentication/presentation/providers/auth_session_provider.dart';
 import '../../../market/presentation/providers/market_provider.dart';
 import '../../../orders/presentation/providers/orders_provider.dart';
 import '../providers/agro_tourism_provider.dart';
 
-/// Package detail screen matching Figma node 4:1815 ("Booking paket" / "Dashboard Lokasi").
+/// Mobile-first Package Detail screen using CustomScrollView + collapsible SliverAppBar,
+/// pill tabs, and standardized AppBottomSheet composers.
 class PackageDetailScreen extends ConsumerStatefulWidget {
   const PackageDetailScreen({super.key, required this.destinationId});
 
@@ -40,78 +46,65 @@ class _PackageDetailScreenState extends ConsumerState<PackageDetailScreen> {
   void _openAddReviewSheet(AgroDestination dest) {
     final commentCtrl = TextEditingController();
     int rating = 5;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+    AppBottomSheet.show<void>(
+      context,
+      title: 'Tulis Ulasan Pengunjung',
+      subtitle: dest.packageTitle,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Tulis Ulasan Pengunjung', style: AppTypography.headingMd),
-              const SizedBox(height: 8),
-              Row(
-                children: List.generate(5, (i) {
-                  final star = i + 1;
-                  return IconButton(
-                    onPressed: () => setSheetState(() => rating = star),
-                    icon: Icon(
-                      Icons.star_rounded,
-                      color: star <= rating
-                          ? AppColors.accentAmber
-                          : AppColors.borderSubtle,
-                      size: 30,
+        builder: (ctx, setSheetState) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: List.generate(5, (i) {
+                final star = i + 1;
+                return IconButton(
+                  onPressed: () => setSheetState(() => rating = star),
+                  icon: Icon(
+                    Icons.star_rounded,
+                    color: star <= rating
+                        ? AppColors.accentAmber
+                        : AppColors.borderSubtle,
+                    size: 30,
+                  ),
+                );
+              }),
+            ),
+            TextField(
+              controller: commentCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Bagikan pengalaman petik buah di kebun ini...',
+              ),
+            ),
+            const SizedBox(height: 16),
+            LikaButton(
+              label: 'Kirim Ulasan Lokal',
+              onPressed: () async {
+                if (commentCtrl.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Tulis komentar ulasan terlebih dahulu.'),
                     ),
                   );
-                }),
-              ),
-              TextField(
-                controller: commentCtrl,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  hintText: 'Bagikan pengalaman petik buah di kebun ini...',
-                ),
-              ),
-              const SizedBox(height: 16),
-              LikaButton(
-                label: 'Kirim Ulasan Lokal',
-                onPressed: () async {
-                  if (commentCtrl.text.trim().isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Tulis komentar ulasan terlebih dahulu.'),
+                  return;
+                }
+                final userName =
+                    ref.read(authSessionProvider).user?.name ?? 'Sobat Agro';
+                await ref.read(agroTourismProvider.notifier).addReview(
+                      dest.id,
+                      TourReview(
+                        author: userName,
+                        timeAgo: 'Baru saja',
+                        rating: rating,
+                        comment: commentCtrl.text.trim(),
                       ),
                     );
-                    return;
-                  }
-                  final userName =
-                      ref.read(authSessionProvider).user?.name ?? 'Sobat Agro';
-                  await ref.read(agroTourismProvider.notifier).addReview(
-                        dest.id,
-                        TourReview(
-                          author: userName,
-                          timeAgo: 'Baru saja',
-                          rating: rating,
-                          comment: commentCtrl.text.trim(),
-                        ),
-                      );
-                  if (!ctx.mounted) return;
-                  Navigator.of(ctx).pop();
-                  setState(() => _tabIndex = 2);
-                },
-              ),
-            ],
-          ),
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop();
+                setState(() => _tabIndex = 2);
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -119,54 +112,41 @@ class _PackageDetailScreenState extends ConsumerState<PackageDetailScreen> {
 
   void _openAskQuestionSheet(AgroDestination dest) {
     final qCtrl = TextEditingController();
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Tanya Pengelola Kebun', style: AppTypography.headingMd),
-            const SizedBox(height: 10),
-            TextField(
-              controller: qCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                hintText: 'Contoh: Apakah tersedia area parkir bus wisata?',
-              ),
+    AppBottomSheet.show<void>(
+      context,
+      title: 'Tanya Pengelola Kebun',
+      subtitle: dest.name,
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: qCtrl,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              hintText: 'Contoh: Apakah tersedia area parkir bus wisata?',
             ),
-            const SizedBox(height: 16),
-            LikaButton(
-              label: 'Simpan Pertanyaan',
-              onPressed: () async {
-                if (qCtrl.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Pertanyaan tidak boleh kosong.'),
-                    ),
-                  );
-                  return;
-                }
-                await ref
-                    .read(agroTourismProvider.notifier)
-                    .addDiscussionQuestion(dest.id, qCtrl.text);
-                if (!ctx.mounted) return;
-                Navigator.of(ctx).pop();
-                setState(() => _tabIndex = 3);
-              },
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 16),
+          LikaButton(
+            label: 'Simpan Pertanyaan',
+            onPressed: () async {
+              if (qCtrl.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Pertanyaan tidak boleh kosong.'),
+                  ),
+                );
+                return;
+              }
+              await ref
+                  .read(agroTourismProvider.notifier)
+                  .addDiscussionQuestion(dest.id, qCtrl.text);
+              if (!ctx.mounted) return;
+              Navigator.of(ctx).pop();
+              setState(() => _tabIndex = 3);
+            },
+          ),
+        ],
       ),
     );
   }
@@ -182,248 +162,262 @@ class _PackageDetailScreenState extends ConsumerState<PackageDetailScreen> {
     final isFav = state.favoriteIds.contains(dest.id);
     final reviews = state.reviewsFor(dest);
     final faqs = state.discussionsFor(dest);
+    final animDuration = AppMotion.durationOrZero(context, AppMotion.fast);
 
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        title: const Text('Dashboard Lokasi'),
-        actions: [
-          IconButton(
-            tooltip: 'Bagikan info paket',
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Info ${dest.packageTitle} (${CurrencyFormatter.formatRp(dest.price)}) siap dibagikan',
-                  ),
-                ),
-              );
-            },
-            icon: const Icon(Icons.share_outlined),
-          ),
-          IconButton(
-            tooltip: isFav ? 'Hapus dari favorit' : 'Simpan ke favorit',
-            onPressed: () => ref
-                .read(agroTourismProvider.notifier)
-                .toggleFavorite(dest.id),
-            icon: Icon(
-              isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              color: isFav ? AppColors.accentOrange : AppColors.inkPrimary,
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            expandedHeight: 248,
+            pinned: true,
+            backgroundColor: AppColors.surface,
+            foregroundColor: AppColors.inkPrimary,
+            leading: Padding(
+              padding: const EdgeInsets.all(8),
+              child: LikaIconButton(
+                icon: Icons.arrow_back_rounded,
+                tooltip: 'Kembali',
+                style: LikaIconButtonStyle.translucent,
+                onPressed: () => context.pop(),
+              ),
             ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [
-                // Photo Carousel
-                SizedBox(
-                  height: 210,
-                  child: Stack(
-                    children: [
-                      PageView.builder(
-                        itemCount: dest.galleryAssets.length,
-                        onPageChanged: (i) => setState(() => _photoIndex = i),
-                        itemBuilder: (context, index) => Image.asset(
-                          dest.galleryAssets[index],
-                          fit: BoxFit.cover,
-                          width: double.infinity,
+            title: Text(
+              dest.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: LikaIconButton(
+                  icon: Icons.share_outlined,
+                  tooltip: 'Bagikan info paket',
+                  style: LikaIconButtonStyle.translucent,
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Info ${dest.packageTitle} (${CurrencyFormatter.formatRp(dest.price)}) siap dibagikan',
                         ),
                       ),
-                      Positioned(
-                        right: 14,
-                        bottom: 12,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '${_photoIndex + 1}/${dest.galleryAssets.length}',
-                            style: AppTypography.caption.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
-
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const StatusBadge(
-                            label: 'BEST SELLER',
-                            backgroundColor: AppColors.tileOrangeBg,
-                            textColor: AppColors.accentOrange,
-                          ),
-                          const SizedBox(width: 10),
-                          const Icon(
-                            Icons.star_rounded,
-                            size: 16,
-                            color: AppColors.accentAmber,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              '${dest.rating} (${dest.reviewCountLabel})',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodySm,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Text(dest.packageTitle, style: AppTypography.headingLg),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.location_on_outlined,
-                            size: 15,
-                            color: AppColors.primary,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              dest.location,
-                              style: AppTypography.bodySm,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Sub-navigation Tabs (Scrollable for small phones)
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: List.generate(_tabs.length, (i) {
-                            final active = _tabIndex == i;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 18),
-                              child: GestureDetector(
-                                onTap: () => setState(() => _tabIndex = i),
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      _tabs[i],
-                                      style: AppTypography.label.copyWith(
-                                        fontSize: 13,
-                                        color: active
-                                            ? AppColors.primary
-                                            : AppColors.inkMuted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    AnimatedContainer(
-                                      duration:
-                                          const Duration(milliseconds: 180),
-                                      height: 2.5,
-                                      width: 72,
-                                      color: active
-                                          ? AppColors.primary
-                                          : Colors.transparent,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      const SizedBox(height: 16),
-
-                      // Duration & Capacity Info Boxes
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _InfoTile(
-                              icon: Icons.access_time_rounded,
-                              iconBg: AppColors.tileGreenBg,
-                              iconColor: AppColors.primary,
-                              label: 'DURASI',
-                              value: dest.duration,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _InfoTile(
-                              icon: Icons.people_outline_rounded,
-                              iconBg: AppColors.tileOrangeBg,
-                              iconColor: AppColors.accentOrange,
-                              label: 'KAPASITAS',
-                              value: dest.minCapacity,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        child: _buildTabBody(dest, reviews, faqs),
-                      ),
-                    ],
-                  ),
+              ),
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 8, 12, 8),
+                child: LikaIconButton(
+                  icon: isFav
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  iconColor:
+                      isFav ? AppColors.accentOrange : AppColors.inkPrimary,
+                  tooltip: isFav ? 'Hapus dari favorit' : 'Simpan ke favorit',
+                  style: LikaIconButtonStyle.translucent,
+                  onPressed: () => ref
+                      .read(agroTourismProvider.notifier)
+                      .toggleFavorite(dest.id),
                 ),
-              ],
-            ),
-          ),
-
-          // Sticky Bottom Action Bar
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              border: Border(top: BorderSide(color: AppColors.borderHairline)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Row(
+              ),
+            ],
+            flexibleSpace: FlexibleSpaceBar(
+              background: Stack(
+                fit: StackFit.expand,
                 children: [
-                  _MiniIconAction(
-                    icon: LucideIcons.shoppingCart,
-                    label: 'KERANJANG',
-                    badgeCount: market.totalItems,
-                    onTap: () => context.push(RoutePaths.marketCart),
+                  PageView.builder(
+                    itemCount: dest.galleryAssets.length,
+                    onPageChanged: (i) => setState(() => _photoIndex = i),
+                    itemBuilder: (context, index) => Image.asset(
+                      dest.galleryAssets[index],
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                    ),
                   ),
-                  const SizedBox(width: 14),
-                  _MiniIconAction(
-                    icon: LucideIcons.messageSquare,
-                    label: 'DIGRO',
-                    onTap: () => context.push(RoutePaths.agroAi),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: LikaButton(
-                      label: 'Pesan Sekarang',
-                      isPill: true,
-                      onPressed: () =>
-                          context.push(RoutePaths.agroPaymentPath(dest.id)),
+                  Positioned(
+                    right: 14,
+                    bottom: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        borderRadius: AppRadii.pillRadius,
+                      ),
+                      child: Text(
+                        '${_photoIndex + 1}/${dest.galleryAssets.length}',
+                        style: AppTypography.caption.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
           ),
+          SliverToBoxAdapter(
+            child: ResponsiveContent(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const StatusBadge(
+                        label: 'BEST SELLER',
+                        backgroundColor: AppColors.tileOrangeBg,
+                        textColor: AppColors.accentOrange,
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 16,
+                            color: AppColors.accentAmber,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${dest.rating} (${dest.reviewCountLabel})',
+                            style: AppTypography.bodySm,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(dest.packageTitle, style: AppTypography.headingLg),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(dest.location, style: AppTypography.bodySm),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    '${CurrencyFormatter.formatRp(dest.price)} / orang',
+                    style: AppTypography.headingMd.copyWith(
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Scrollable Pill Sub-Tabs
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: List.generate(_tabs.length, (i) {
+                        final active = _tabIndex == i;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(_tabs[i]),
+                            selected: active,
+                            showCheckmark: false,
+                            selectedColor: AppColors.primary,
+                            backgroundColor: AppColors.surfaceMuted,
+                            labelStyle: AppTypography.label.copyWith(
+                              color:
+                                  active ? Colors.white : AppColors.inkPrimary,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: AppRadii.pillRadius,
+                              side: BorderSide.none,
+                            ),
+                            onSelected: (_) => setState(() => _tabIndex = i),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Duration & Capacity Info Tiles
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _InfoTile(
+                          icon: Icons.access_time_rounded,
+                          iconBg: AppColors.tileGreenBg,
+                          iconColor: AppColors.primary,
+                          label: 'DURASI',
+                          value: dest.duration,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _InfoTile(
+                          icon: Icons.people_outline_rounded,
+                          iconBg: AppColors.tileOrangeBg,
+                          iconColor: AppColors.accentOrange,
+                          label: 'KAPASITAS',
+                          value: dest.minCapacity,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+
+                  AnimatedSwitcher(
+                    duration: animDuration,
+                    child: _buildTabBody(dest, reviews, faqs),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.borderHairline)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              _MiniIconAction(
+                icon: LucideIcons.shoppingCart,
+                label: 'KERANJANG',
+                badgeCount: market.totalItems,
+                onTap: () => context.push(RoutePaths.marketCart),
+              ),
+              const SizedBox(width: 12),
+              _MiniIconAction(
+                icon: LucideIcons.messageSquare,
+                label: 'DIGRO',
+                onTap: () => context.push(RoutePaths.agroAi),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: LikaButton(
+                  label: 'Pesan Sekarang',
+                  isPill: true,
+                  onPressed: () =>
+                      context.push(RoutePaths.agroPaymentPath(dest.id)),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -546,7 +540,7 @@ class _PackageDetailScreenState extends ConsumerState<PackageDetailScreen> {
       );
     }
 
-    // Tab 0: Tentang Paket (full overview matching Figma)
+    // Tab 0: Tentang Paket
     return Column(
       key: const ValueKey('tab_tentang'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -676,14 +670,11 @@ class _PackageDetailScreenState extends ConsumerState<PackageDetailScreen> {
               runSpacing: 8,
               children: r.photos
                   .map(
-                    (p) => ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.asset(
-                        p,
-                        width: 72,
-                        height: 72,
-                        fit: BoxFit.cover,
-                      ),
+                    (p) => LikaAssetImage(
+                      asset: p,
+                      width: 72,
+                      height: 72,
+                      borderRadius: 10,
                     ),
                   )
                   .toList(),
@@ -732,7 +723,12 @@ class _InfoTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, style: AppTypography.caption.copyWith(fontSize: 10)),
-                Text(value, style: AppTypography.label),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.label,
+                ),
               ],
             ),
           ),
@@ -784,7 +780,10 @@ class _MiniIconAction extends StatelessWidget {
                 right: 0,
                 top: -4,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
                   decoration: const BoxDecoration(
                     color: AppColors.accentOrange,
                     shape: BoxShape.circle,
@@ -806,7 +805,7 @@ class _MiniIconAction extends StatelessWidget {
   }
 }
 
-/// Booking payment method screen matching Figma node 4:2026 with date & voucher support.
+/// Booking payment method screen with responsive width & voucher selection.
 class PaymentMethodScreen extends ConsumerStatefulWidget {
   const PaymentMethodScreen({super.key, required this.destinationId});
 
@@ -883,31 +882,70 @@ class _PaymentMethodScreenState extends ConsumerState<PaymentMethodScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Pilih Metode Pembayaran')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         children: [
-          LikaCard(
-            child: Row(
+          ResponsiveContent(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.asset(
-                    dest.imageAsset,
-                    width: 68,
-                    height: 68,
-                    fit: BoxFit.cover,
+                LikaCard(
+                  child: Row(
+                    children: [
+                      LikaAssetImage(
+                        asset: dest.imageAsset,
+                        width: 68,
+                        height: 68,
+                        borderRadius: 12,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              dest.packageTitle,
+                              style: AppTypography.headingSm,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(dest.location, style: AppTypography.caption),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${CurrencyFormatter.formatRp(dest.price)} / orang',
+                              style: AppTypography.label.copyWith(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 12),
+                LikaCard(
+                  onTap: _pickDate,
+                  child: Row(
                     children: [
-                      Text(dest.packageTitle, style: AppTypography.headingSm),
-                      const SizedBox(height: 4),
-                      Text(dest.location, style: AppTypography.caption),
-                      const SizedBox(height: 6),
+                      const Icon(
+                        Icons.calendar_today_rounded,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Tanggal Kunjungan',
+                              style: AppTypography.caption,
+                            ),
+                            Text(dateStr, style: AppTypography.headingSm),
+                          ],
+                        ),
+                      ),
                       Text(
-                        '${CurrencyFormatter.formatRp(dest.price)} / orang',
+                        'Ubah',
                         style: AppTypography.label.copyWith(
                           color: AppColors.primary,
                         ),
@@ -915,210 +953,198 @@ class _PaymentMethodScreenState extends ConsumerState<PaymentMethodScreen> {
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          LikaCard(
-            onTap: _pickDate,
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.calendar_today_rounded,
-                  color: AppColors.primary,
-                  size: 20,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 12),
+                LikaCard(
+                  child: Row(
                     children: [
-                      Text('Tanggal Kunjungan', style: AppTypography.caption),
-                      Text(dateStr, style: AppTypography.headingSm),
+                      Expanded(
+                        child: Text(
+                          'Jumlah Pengunjung',
+                          style: AppTypography.headingSm,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _visitors > 1
+                            ? () => setState(() => _visitors--)
+                            : null,
+                        icon: const Icon(Icons.remove_circle_outline_rounded),
+                      ),
+                      Text('$_visitors', style: AppTypography.headingMd),
+                      IconButton(
+                        onPressed: () => setState(() => _visitors++),
+                        icon: const Icon(
+                          Icons.add_circle_outline_rounded,
+                          color: AppColors.primary,
+                        ),
+                      ),
                     ],
                   ),
                 ),
+                if (claimedPromos.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text('Pakai Voucher Tersimpan', style: AppTypography.headingSm),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: claimedPromos
+                        .map(
+                          (p) => ChoiceChip(
+                            label: Text('${p.code} (-${p.discountPercent}%)'),
+                            selected: _selectedPromoId == p.id,
+                            onSelected: (val) => setState(
+                              () => _selectedPromoId = val ? p.id : null,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+                const SizedBox(height: 18),
                 Text(
-                  'Ubah',
-                  style: AppTypography.label.copyWith(color: AppColors.primary),
+                  'Metode Pembayaran (Simulasi Offline)',
+                  style: AppTypography.headingSm,
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          LikaCard(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Jumlah Pengunjung',
-                    style: AppTypography.headingSm,
-                  ),
-                ),
-                IconButton(
-                  onPressed: _visitors > 1
-                      ? () => setState(() => _visitors--)
-                      : null,
-                  icon: const Icon(Icons.remove_circle_outline_rounded),
-                ),
-                Text('$_visitors', style: AppTypography.headingMd),
-                IconButton(
-                  onPressed: () => setState(() => _visitors++),
-                  icon: const Icon(
-                    Icons.add_circle_outline_rounded,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (claimedPromos.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text('Pakai Voucher Tersimpan', style: AppTypography.headingSm),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: claimedPromos
-                  .map(
-                    (p) => ChoiceChip(
-                      label: Text('${p.code} (-${p.discountPercent}%)'),
-                      selected: _selectedPromoId == p.id,
-                      onSelected: (val) => setState(
-                        () => _selectedPromoId = val ? p.id : null,
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
-          const SizedBox(height: 18),
-          Text('Metode Pembayaran (Simulasi Offline)',
-              style: AppTypography.headingSm),
-          const SizedBox(height: 10),
-          ..._methods.map(
-            (m) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: LikaCard(
-                borderColor: _selectedMethod == m.name
-                    ? AppColors.primaryBright
-                    : AppColors.borderHairline,
-                onTap: () => setState(() => _selectedMethod = m.name),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: AppColors.tileGreenBg,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(m.icon, color: AppColors.primary),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 10),
+                ..._methods.map(
+                  (m) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: LikaCard(
+                      borderColor: _selectedMethod == m.name
+                          ? AppColors.primaryBright
+                          : AppColors.borderHairline,
+                      onTap: () => setState(() => _selectedMethod = m.name),
+                      child: Row(
                         children: [
-                          Text(m.name, style: AppTypography.label),
-                          Text(m.subtitle, style: AppTypography.caption),
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: AppColors.tileGreenBg,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(m.icon, color: AppColors.primary),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(m.name, style: AppTypography.label),
+                                Text(m.subtitle, style: AppTypography.caption),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            _selectedMethod == m.name
+                                ? Icons.radio_button_checked_rounded
+                                : Icons.radio_button_off_rounded,
+                            color: _selectedMethod == m.name
+                                ? AppColors.primary
+                                : AppColors.inkMuted,
+                          ),
                         ],
                       ),
                     ),
-                    Icon(
-                      _selectedMethod == m.name
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_off_rounded,
-                      color: _selectedMethod == m.name
-                          ? AppColors.primary
-                          : AppColors.inkMuted,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          LikaCard(
-            color: AppColors.surfaceMuted,
-            child: Column(
-              children: [
-                if (discount > 0) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                const SizedBox(height: 14),
+                LikaCard(
+                  color: AppColors.surfaceMuted,
+                  child: Column(
                     children: [
-                      Text('Subtotal', style: AppTypography.bodySm),
-                      Text(
-                        CurrencyFormatter.formatRp(subtotal),
-                        style: AppTypography.bodySm,
+                      if (discount > 0) ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Subtotal', style: AppTypography.bodySm),
+                            Text(
+                              CurrencyFormatter.formatRp(subtotal),
+                              style: AppTypography.bodySm,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Diskon Voucher',
+                              style: AppTypography.bodySm.copyWith(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            Text(
+                              '-${CurrencyFormatter.formatRp(discount)}',
+                              style: AppTypography.label.copyWith(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 16),
+                      ],
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Total Pembayaran',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.bodyMd,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            CurrencyFormatter.formatRp(total),
+                            style: AppTypography.headingMd.copyWith(
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Diskon Voucher',
-                        style: AppTypography.bodySm.copyWith(
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      Text(
-                        '-${CurrencyFormatter.formatRp(discount)}',
-                        style: AppTypography.label.copyWith(
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
+                ),
+                const SizedBox(height: 18),
+                SafeArea(
+                  top: false,
+                  child: LikaButton(
+                    label: 'Konfirmasi Booking (Simulasi)',
+                    onPressed: () async {
+                      final userName =
+                          ref.read(authSessionProvider).user?.name ??
+                              'Sobat Agro';
+                      final resi =
+                          'LIKA-TOUR-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+                      await ref.read(ordersProvider.notifier).addOrder(
+                            LikaOrder(
+                              resiCode: resi,
+                              title: dest.packageTitle,
+                              category: 'Agro Tourism',
+                              recipientName: userName,
+                              recipientRole: 'Pengunjung ($_visitors Orang)',
+                              destinationAddress: dest.location,
+                              originLabel: 'E-Ticket Agrowisata LIKA',
+                              driverStatus: 'E-Tiket lokal siap untuk $dateStr',
+                              etaLabel: 'Kunjungan: $dateStr',
+                              totalPrice: total,
+                              weightLabel: '$_visitors Tiket',
+                              imageAsset: dest.imageAsset,
+                              status: OrderStatus.confirmed,
+                              progress: 0.9,
+                              paymentMethod:
+                                  '$_selectedMethod (Simulasi Offline)',
+                            ),
+                          );
+                      if (!context.mounted) return;
+                      context.go(RoutePaths.agroBookingSuccess);
+                    },
                   ),
-                  const Divider(height: 16),
-                ],
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Total Pembayaran', style: AppTypography.bodyMd),
-                    Text(
-                      CurrencyFormatter.formatRp(total),
-                      style: AppTypography.headingMd.copyWith(
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 18),
-          LikaButton(
-            label: 'Konfirmasi Booking (Simulasi)',
-            onPressed: () async {
-              final userName =
-                  ref.read(authSessionProvider).user?.name ?? 'Sobat Agro';
-              final resi =
-                  'LIKA-TOUR-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
-              await ref.read(ordersProvider.notifier).addOrder(
-                    LikaOrder(
-                      resiCode: resi,
-                      title: dest.packageTitle,
-                      category: 'Agro Tourism',
-                      recipientName: userName,
-                      recipientRole: 'Pengunjung ($_visitors Orang)',
-                      destinationAddress: dest.location,
-                      originLabel: 'E-Ticket Agrowisata LIKA',
-                      driverStatus: 'E-Tiket lokal siap untuk $dateStr',
-                      etaLabel: 'Kunjungan: $dateStr',
-                      totalPrice: total,
-                      weightLabel: '$_visitors Tiket',
-                      imageAsset: dest.imageAsset,
-                      status: OrderStatus.confirmed,
-                      progress: 0.9,
-                      paymentMethod: '$_selectedMethod (Simulasi Offline)',
-                    ),
-                  );
-              if (!context.mounted) return;
-              context.go(RoutePaths.agroBookingSuccess);
-            },
           ),
         ],
       ),
@@ -1126,41 +1152,46 @@ class _PaymentMethodScreenState extends ConsumerState<PaymentMethodScreen> {
   }
 }
 
-/// Booking success confirmation screen matching Figma node 4:2921.
+/// Booking success confirmation screen.
 class BookingSuccessScreen extends StatelessWidget {
   const BookingSuccessScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = AppMotion.reduceMotion(context);
+    final badge = Container(
+      width: 96,
+      height: 96,
+      decoration: const BoxDecoration(
+        color: AppColors.tileGreenBg,
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(
+        Icons.confirmation_number_rounded,
+        size: 50,
+        color: AppColors.primaryBright,
+      ),
+    );
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
-        child: Padding(
+        child: ResponsiveContent(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0.7, end: 1.0),
-                duration: const Duration(milliseconds: 450),
-                curve: Curves.easeOutBack,
-                builder: (context, scale, child) =>
-                    Transform.scale(scale: scale, child: child),
-                child: Container(
-                  width: 96,
-                  height: 96,
-                  decoration: const BoxDecoration(
-                    color: AppColors.tileGreenBg,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.confirmation_number_rounded,
-                    size: 50,
-                    color: AppColors.primaryBright,
-                  ),
-                ),
-              ),
+              reduceMotion
+                  ? badge
+                  : TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0.72, end: 1.0),
+                      duration: AppMotion.entrance,
+                      curve: AppMotion.emphasized,
+                      builder: (context, scale, child) =>
+                          Transform.scale(scale: scale, child: child),
+                      child: badge,
+                    ),
               const SizedBox(height: 24),
               Text(
                 'Pemesanan Wisata Berhasil!',

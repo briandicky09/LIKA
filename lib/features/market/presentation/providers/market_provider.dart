@@ -151,7 +151,7 @@ const List<MarketProduct> _seedProducts = [
     category: 'Buah Segar',
     isPopular: false,
     isRecommended: true,
-    imageAsset: AppAssets.momenJeruk,
+    imageAsset: AppAssets.donasiOrchard,
     description:
         'Jeruk peras dan konsumsi langsung dengan kadar kemanisan tinggi langsung dari kebun petani Pandanrejo.',
     tasteNotes: 'Manis Madu, Segar',

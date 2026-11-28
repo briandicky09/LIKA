@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_motion.dart';
 import '../../../../app/theme/app_typography.dart';
-import '../../../../core/constants/app_assets.dart';
+import '../../../../core/widgets/lika_logo.dart';
+import '../../../../core/widgets/status_badge.dart';
 import '../../../authentication/presentation/providers/auth_session_provider.dart';
 
-/// Initial splash screen with smooth entrance animation that routes to Onboarding, Welcome, or Beranda.
+/// Initial splash screen using LIKA's bespoke SVG brand mark with reduce-motion support.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -20,7 +22,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 1100), () {
+    Future<void>.delayed(const Duration(milliseconds: 950), () {
       if (!mounted) return;
       final auth = ref.read(authSessionProvider);
       if (auth.isAuthenticated) {
@@ -35,100 +37,68 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(gradient: AppColors.splashGradient),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -70,
-              top: -60,
-              child: Container(
-                width: 220,
-                height: 220,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.14),
-                ),
-              ),
+    final reduceMotion = AppMotion.reduceMotion(context);
+    final screenH = MediaQuery.sizeOf(context).height;
+    final logoSize = (screenH * 0.24).clamp(132.0, 200.0);
+
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LikaLogo(variant: LikaLogoVariant.splash, height: logoSize),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Text(
+            'Layanan Interaktif Kusuma Agro\nKota Batu & Malang',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyMd.copyWith(
+              color: AppColors.inkSecondary,
+              height: 1.45,
             ),
-            Positioned(
-              left: -50,
-              bottom: 60,
-              child: Container(
-                width: 180,
-                height: 180,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.12),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: Opacity(
-                opacity: 0.18,
-                child: Image.asset(
-                  AppAssets.appleWatermark,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-            SafeArea(
-              child: Center(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0.88, end: 1.0),
-                  duration: const Duration(milliseconds: 650),
-                  curve: Curves.easeOutBack,
-                  builder: (context, value, child) => Opacity(
-                    opacity: ((value - 0.88) / 0.12).clamp(0.0, 1.0),
-                    child: Transform.scale(scale: value, child: child),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Agrowisata Platform',
-                        style: AppTypography.headingMd.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      Image.asset(
-                        AppAssets.logoLika,
-                        width: 220,
-                        height: 185,
-                        fit: BoxFit.contain,
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        'LIKA',
-                        style: AppTypography.displaySm.copyWith(
-                          fontSize: 40,
-                          letterSpacing: 4,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 36),
-                        child: Text(
-                          'Layanan Interaktif Kusuma Agro\nKota Batu & Malang',
-                          textAlign: TextAlign.center,
-                          style: AppTypography.bodyMd.copyWith(
-                            color: Colors.white.withValues(alpha: 0.95),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
+      ],
+    );
+
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: LikaBrandPattern(color: AppColors.primary),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                const Spacer(),
+                Center(
+                  child: reduceMotion
+                      ? content
+                      : TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0.9, end: 1.0),
+                          duration: AppMotion.entrance,
+                          curve: AppMotion.emphasized,
+                          builder: (context, value, child) => Opacity(
+                            opacity: ((value - 0.9) / 0.1).clamp(0.0, 1.0),
+                            child: Transform.scale(scale: value, child: child),
+                          ),
+                          child: content,
+                        ),
+                ),
+                const Spacer(),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 24),
+                  child: StatusBadge(
+                    label: 'Siap Offline • Agrowisata Batu',
+                    icon: Icons.eco_rounded,
+                    backgroundColor: AppColors.tileGreenBg,
+                    textColor: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
