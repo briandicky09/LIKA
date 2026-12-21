@@ -12,7 +12,10 @@ abstract final class Validators {
       return 'Email atau nomor telepon wajib diisi';
     }
     final trimmed = value.trim();
-    final isPhone = RegExp(r'^[0-9+\-\s]{8,15}$').hasMatch(trimmed);
+    final hasPhoneChars = RegExp(r'^\+?[0-9\-\s]+$').hasMatch(trimmed);
+    final digitsOnly = trimmed.replaceAll(RegExp(r'[\+\-\s]'), '');
+    final isPhone =
+        hasPhoneChars && digitsOnly.length >= 8 && digitsOnly.length <= 15;
     final isEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(trimmed);
     if (!isPhone && !isEmail) {
       return 'Masukkan email atau nomor telepon yang valid';
