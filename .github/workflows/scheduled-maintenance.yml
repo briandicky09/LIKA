@@ -1,0 +1,29 @@
+name: Scheduled Maintenance & Health
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-health:
+    uses: briandicky09/.github/.github/workflows/reusable-repo-health.yml@main
+    with:
+      check_lockfiles: true
+      fail_on_missing_docs: true
+
+  flutter-maintenance:
+    uses: briandicky09/.github/.github/workflows/reusable-flutter.yml@main
+    with:
+      flutter_channel: stable
+      working_directory: "."
+      analyze_args: ""
+      check_format: false
+      test_args: ""
