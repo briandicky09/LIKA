@@ -59,6 +59,10 @@ void main() {
       expect(Validators.email('  '), 'Email wajib diisi');
       expect(Validators.email('bad@domain'), 'Format email tidak valid');
       expect(Validators.email('bad email@domain.com'), 'Format email tidak valid');
+      expect(Validators.email('bad..dots@example.com'), 'Format email tidak valid');
+      expect(Validators.email('.leading@example.com'), 'Format email tidak valid');
+      expect(Validators.email('user@bad..example.com'), 'Format email tidak valid');
+      expect(Validators.email('${'a' * 250}@example.com'), 'Format email tidak valid');
       expect(Validators.email(' owner@example.com '), isNull);
     });
   });
@@ -69,6 +73,18 @@ void main() {
       expect(Validators.password(''), 'Kata sandi wajib diisi');
       expect(Validators.password('12345'), 'Kata sandi minimal 6 karakter');
       expect(Validators.password('123456'), isNull);
+    });
+  });
+
+  group('Validators.positiveAmount', () {
+    test('validates required, numeric, and minimum amount', () {
+      expect(Validators.positiveAmount(null), 'Nominal wajib diisi');
+      expect(Validators.positiveAmount('   '), 'Nominal wajib diisi');
+      expect(Validators.positiveAmount('abc'), 'Minimal nominal Rp1');
+      expect(Validators.positiveAmount('0'), 'Minimal nominal Rp1');
+      expect(Validators.positiveAmount('5000', min: 10000), 'Minimal nominal Rp10000');
+      expect(Validators.positiveAmount('10.000', min: 10000), isNull);
+      expect(Validators.positiveAmount('25,000'), isNull);
     });
   });
 }
