@@ -25,6 +25,9 @@ void main() {
       expect(Validators.email('invalid'), isNotNull);
       expect(Validators.email('budi@lika.id'), isNull);
       expect(Validators.emailOrPhone('08123456789'), isNull);
+      expect(Validators.emailOrPhone('--------'), isNotNull);
+      expect(Validators.emailOrPhone('+62 812 3456 7890'), isNull);
+      expect(Validators.emailOrPhone('123--456'), isNotNull);
       expect(Validators.password('123'), isNotNull);
       expect(Validators.password('secret123'), isNull);
     });
